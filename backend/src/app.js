@@ -5,11 +5,12 @@ import cors from 'cors';
 import { env } from './config/environment.js';
 import healthRoutes from './routes/health.routes.js';
 import { createVideoRouter } from './routes/video.routes.js';
+import { createAuthRouter } from './routes/auth.routes.js';
 import { createRateLimiter } from './middleware/rateLimit.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 
 /**
- * @param {object} [options] test hooks: { videoRouter, globalLimiter }
+ * @param {object} [options] test hooks: { videoRouter, authRouter, globalLimiter }
  */
 export function createApp(options = {}) {
   const app = express();
@@ -34,6 +35,7 @@ export function createApp(options = {}) {
   app.use('/api', options.globalLimiter ?? createRateLimiter());
   app.use('/api/health', healthRoutes);
   app.use('/api/video', options.videoRouter ?? createVideoRouter());
+  app.use('/api/auth', options.authRouter ?? createAuthRouter());
 
   app.use('/api', notFoundHandler);
   app.use(notFoundHandler);

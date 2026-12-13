@@ -8,7 +8,7 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phases 1 (project setup) and 2 (URL processing) are complete. See the phase table in `docs/ARCHITECTURE.md`.
+Phases 1 (project setup), 2 (URL processing) and 3 (platform integrations) are complete. See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 
@@ -26,6 +26,7 @@ cd backend
 cp .env.example .env            # then set JWT_SECRET (openssl rand -hex 32)
 npm install                     # also runs prisma generate
 npx prisma migrate dev          # creates the tables
+npx prisma generate             # Prisma 7: regenerate the client after schema changes
 npm run dev                     # http://localhost:4000/api/health
 
 # 3. Frontend (new terminal)
@@ -51,8 +52,11 @@ the database.
 | `JWT_SECRET` | yes | Secret for signing JWTs, at least 32 chars in production |
 | `JWT_EXPIRES_IN` | no | Token lifetime, default `1h` |
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | no | Rate limiting window and request cap |
-| `YOUTUBE_API_KEY` | Phase 3 | YouTube Data API v3 key (server-side only) |
-| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` | Phase 3 | TikTok Login Kit app credentials |
+| `YOUTUBE_API_KEY` | for YouTube metadata | YouTube Data API v3 key (server-side only). Without it YouTube analysis returns "Video information is currently unavailable." |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` | for TikTok linking | TikTok Login Kit app credentials. Public TikTok metadata (oEmbed) works without them |
+| `TOKEN_ENCRYPTION_KEY` | for TikTok linking | 64 hex chars; encrypts stored OAuth tokens (AES-256-GCM) |
+| `FRONTEND_URL` | no | Where the TikTok OAuth callback redirects the browser |
+| `METADATA_CACHE_HOURS` | no | How long cached metadata is reused, default `24` |
 | `STORAGE_DIR`, `MAX_UPLOAD_BYTES`, `DOWNLOAD_LINK_TTL_SECONDS` | Phase 5 | Authorized media storage and limits |
 
 ### Frontend (`frontend/.env`)
@@ -111,6 +115,42 @@ Success (`200`):
 Errors: `400` "Please provide a video URL." / "Invalid video URL." / "This platform is not supported.",
 `422` short link could not be resolved, `429` rate limited.
 
+Metadata sources: YouTube Data API v3 `videos.list` (title, channel, thumbnail, duration, embeddable). TikTok
+oEmbed (title, creator, thumbnail; no duration). If the signed-in user linked TikTok and the video is theirs,
+the Display API `/v2/video/query/` adds duration and `ownedByUser: true`. Fields a platform does not return stay
+`null`. Results are cached in `Video`; stale cache is served if the platform is temporarily down
+(`metadataStale: true`).
+
+Additional errors: `404 VIDEO_UNAVAILABLE` (private, removed or non-existent) and `503 METADATA_UNAVAILABLE`
+(API not configured, quota, outage). Both still include `platform`, `videoId`, `watchUrl` and `embedUrl` so the
+UI can offer the official viewing option. `downloadAvailable` is always `false` here: metadata is never
+download permission.
+
 ### `GET /api/video/:platform/:videoId`
 Returns previously processed metadata, `404` "Video information is currently unavailable." when none is stored,
 `400` for an unsupported platform or an ID that fails the platform's format rules.
+
+### Auth
+
+JWT in `Authorization: Bearer <token>`. Passwords are bcrypt-hashed (cost 12). Credential endpoints are limited
+to 10 requests per 15 minutes per IP.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | no | `{ email, password }` (8 to 128 chars) -> `201 { user, token }` |
+| POST | `/api/auth/login` | no | `{ email, password }` -> `{ user, token }`, `401` on bad credentials |
+| POST | `/api/auth/logout` | yes | Invalidates all of the user's existing tokens |
+| GET | `/api/auth/profile` | yes | `{ user, tiktok: { configured, linked, scope } }` |
+| POST | `/api/auth/tiktok/connect` | yes | `{ authorizeUrl }` for TikTok Login Kit (scopes `user.info.basic,video.list`) |
+| GET | `/api/auth/tiktok/callback` | no | OAuth redirect target; checks one-time `state`, stores encrypted tokens, redirects to `FRONTEND_URL/account` |
+| DELETE | `/api/auth/tiktok` | yes | Revokes and deletes the linked TikTok tokens |
+
+## Getting platform credentials
+
+**YouTube Data API v3**: in Google Cloud Console create a project, enable "YouTube Data API v3", create an API
+key, and restrict it to that API (and to your backend's IP in production). Each analyze costs 1 quota unit
+(default quota 10,000/day), and cached results cost nothing.
+
+**TikTok**: at developers.tiktok.com create an app, add Login Kit (Web) and the Display API, request the
+`user.info.basic` and `video.list` scopes, and register `TIKTOK_REDIRECT_URI` exactly (for example
+`https://your-api.onrender.com/api/auth/tiktok/callback`).

@@ -7,6 +7,7 @@ import { createUrlValidator } from '../src/validators/url.validator.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
 import { ShortLinkError } from '../src/services/tiktokShortLink.service.js';
 import { disconnectDatabase, getPrisma } from '../src/config/database.js';
+import { fakeFetch, OEMBED_ENDPOINT, YT_ENDPOINT } from './helpers/fakeFetch.js';
 
 const YT = 'aTestVid001';
 const TT = '7000000000000000001';
@@ -17,12 +18,20 @@ async function fakeResolver(url) {
   throw new ShortLinkError('unresolvable');
 }
 
+// Platform APIs report "temporarily unavailable" here; metadata.api.test.js covers successful retrieval.
+const fetchImpl = fakeFetch({
+  [YT_ENDPOINT]: () => ({ status: 503, body: { error: { errors: [{ reason: 'backendError' }] } } }),
+  [OEMBED_ENDPOINT]: () => ({ status: 500, body: {} }),
+});
+const services = { youtube: { fetchImpl }, tiktok: { fetchImpl } };
+
 const unlimited = createRateLimiter({ limit: 10_000 });
 const app = createApp({
   globalLimiter: unlimited,
   videoRouter: createVideoRouter({
     urlValidator: createUrlValidator({ resolveShortLink: fakeResolver }),
     analyzeLimiter: unlimited,
+    services,
   }),
 });
 
@@ -51,7 +60,7 @@ afterAll(async () => {
 const analyze = (body) => request(app).post('/api/video/analyze').send(body);
 
 describe('POST /api/video/analyze', () => {
-  it('recognizes a YouTube URL and returns cached metadata', async () => {
+  it('recognizes a YouTube URL and returns fresh cached metadata without calling the API', async () => {
     const res = await analyze({ url: `https://www.youtube.com/watch?v=${YT}` });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
@@ -63,6 +72,7 @@ describe('POST /api/video/analyze', () => {
       metadata: { title: 'Cached test video', creator: 'Test Channel', duration: 212 },
       downloadAvailable: false,
     });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('recognizes a YouTube short URL', async () => {
@@ -70,23 +80,23 @@ describe('POST /api/video/analyze', () => {
     expect(res.body).toMatchObject({ success: true, platform: 'youtube', videoId: YT });
   });
 
-  it('recognizes a TikTok URL and reports missing metadata honestly', async () => {
+  it('recognizes a TikTok URL and reports unavailable metadata honestly with the official link', async () => {
     const res = await analyze({ url: `https://www.tiktok.com/@creator/video/${TT}` });
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
-      success: true,
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      success: false,
+      message: 'Video information is currently unavailable.',
+      code: 'METADATA_UNAVAILABLE',
       platform: 'tiktok',
       videoId: TT,
       watchUrl: `https://www.tiktok.com/@creator/video/${TT}`,
-      metadata: null,
-      metadataMessage: 'Video information is currently unavailable.',
-      downloadAvailable: false,
+      embedUrl: `https://www.tiktok.com/player/v1/${TT}`,
     });
   });
 
   it('resolves a TikTok share short link through the controlled resolver', async () => {
     const res = await analyze({ url: 'https://vm.tiktok.com/ZMgood1/' });
-    expect(res.body).toMatchObject({ success: true, platform: 'tiktok', videoId: TT });
+    expect(res.body).toMatchObject({ platform: 'tiktok', videoId: TT });
   });
 
   it('returns 422 when a short link cannot be resolved', async () => {
@@ -163,6 +173,7 @@ describe('rate limiting', () => {
       videoRouter: createVideoRouter({
         urlValidator: createUrlValidator({ resolveShortLink: fakeResolver }),
         analyzeLimiter: createRateLimiter({ windowMs: 60_000, limit: 2 }),
+        services,
       }),
     });
     const body = { url: `https://youtu.be/${YT}` };

@@ -7,7 +7,7 @@
    │  HTTPS, JSON (Axios)          no API keys in the frontend
    ▼
  Express REST API  ──────────────► YouTube Data API v3          (metadata)
-   │  helmet, CORS, rate limit  ──► TikTok oEmbed / Display API  (metadata, user-authorized videos)
+   │  helmet, CORS, rate limit  ──► TikTok oEmbed / Login Kit / Display API (metadata, user-authorized videos)
    │  validators, JWT auth
    ├──► PostgreSQL (Prisma)        users, cached video metadata, download records
    └──► Object storage (S3-compatible; local dir in dev)
@@ -90,8 +90,8 @@ videofetch/
 | --- | --- | --- |
 | 1 | Project setup: Vite React app, Express API, env config, PostgreSQL + Prisma | Done |
 | 2 | URL validation, platform detection, video ID extraction, endpoints | Done |
-| 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Next |
-| 4 | Landing page, URL input, preview, download status | |
+| 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Done |
+| 4 | Landing page, URL input, preview, download status | Next |
 | 5 | Authorized uploads, permission checks, temporary links, expiry | |
 | 6 | Security hardening and full test pass | |
 | 7 | Deployment | |

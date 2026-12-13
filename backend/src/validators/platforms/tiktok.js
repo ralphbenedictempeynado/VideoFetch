@@ -57,6 +57,7 @@ export function canonicalUrl(videoId, username) {
     : `https://www.tiktok.com/embed/v2/${videoId}`;
 }
 
+// Official TikTok Embed Player (https://developers.tiktok.com/doc/embed-player).
 export function embedUrl(videoId) {
-  return `https://www.tiktok.com/embed/v2/${videoId}`;
+  return `https://www.tiktok.com/player/v1/${videoId}`;
 }
