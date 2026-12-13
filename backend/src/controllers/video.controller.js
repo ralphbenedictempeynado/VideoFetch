@@ -1,6 +1,7 @@
 import { getMetadata, getStoredVideo, platformLinks } from '../services/metadata.service.js';
 import { MetadataUnavailableError, VideoNotFoundError } from '../services/errors.js';
 import { sendError, sendSuccess } from '../utils/response.js';
+import { findAuthorizedForVideo } from '../services/download.service.js';
 
 const METADATA_UNAVAILABLE = 'Video information is currently unavailable.';
 
@@ -11,6 +12,8 @@ export function createVideoController(deps = {}) {
     const links = platformLinks(platform, videoId, username);
     try {
       const { metadata, ownedByUser, stale } = await getMetadata({ ...req.detection, user: req.user }, deps);
+      // Download availability comes only from an authorized file the user uploaded and verified.
+      const authorized = await findAuthorizedForVideo(req.user?.id, platform, videoId);
       return sendSuccess(res, {
         platform,
         videoId,
@@ -18,8 +21,9 @@ export function createVideoController(deps = {}) {
         metadata,
         ...(stale ? { metadataStale: true } : {}),
         ownedByUser,
-        // Metadata is never permission to download. Authorized sources are checked in the download module.
-        downloadAvailable: false,
+        // Metadata is never permission to download.
+        downloadAvailable: Boolean(authorized),
+        ...(authorized ? { downloadId: authorized.id } : {}),
       });
     } catch (err) {
       // Platform and links are still returned so the UI can offer the official viewing option.

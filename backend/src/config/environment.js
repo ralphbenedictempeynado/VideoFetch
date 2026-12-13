@@ -44,6 +44,7 @@ export const env = Object.freeze({
   storageDir: process.env.STORAGE_DIR || './storage',
   maxUploadBytes: int('MAX_UPLOAD_BYTES', 100 * 1024 * 1024),
   downloadLinkTtlSeconds: int('DOWNLOAD_LINK_TTL_SECONDS', 15 * 60),
+  fileRetentionHours: int('FILE_RETENTION_HOURS', 24),
 });
 
 export function validateEnvironment() {

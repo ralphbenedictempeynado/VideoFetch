@@ -8,7 +8,7 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phases 1 to 4 (setup, URL processing, platform integrations, frontend) are complete. See the phase table in `docs/ARCHITECTURE.md`.
+Phases 1 to 5 (setup, URL processing, platform integrations, frontend, authorized downloads) are complete. See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 
@@ -57,7 +57,10 @@ the database.
 | `TOKEN_ENCRYPTION_KEY` | for TikTok linking | 64 hex chars; encrypts stored OAuth tokens (AES-256-GCM) |
 | `FRONTEND_URL` | no | Where the TikTok OAuth callback redirects the browser |
 | `METADATA_CACHE_HOURS` | no | How long cached metadata is reused, default `24` |
-| `STORAGE_DIR`, `MAX_UPLOAD_BYTES`, `DOWNLOAD_LINK_TTL_SECONDS` | Phase 5 | Authorized media storage and limits |
+| `STORAGE_DIR` | no | Directory for authorized uploads, default `./storage` |
+| `MAX_UPLOAD_BYTES` | no | Upload size limit, default 100 MB |
+| `DOWNLOAD_LINK_TTL_SECONDS` | no | Lifetime of a signed download link, default 900 |
+| `FILE_RETENTION_HOURS` | no | How long uploaded files are kept, default 24 |
 
 ### Frontend (`frontend/.env`)
 
@@ -144,6 +147,23 @@ to 10 requests per 15 minutes per IP.
 | POST | `/api/auth/tiktok/connect` | yes | `{ authorizeUrl }` for TikTok Login Kit (scopes `user.info.basic,video.list`) |
 | GET | `/api/auth/tiktok/callback` | no | OAuth redirect target; checks one-time `state`, stores encrypted tokens, redirects to `FRONTEND_URL/account` |
 | DELETE | `/api/auth/tiktok` | yes | Revokes and deletes the linked TikTok tokens |
+
+### Authorized downloads
+
+VideoFetch never downloads media from YouTube or TikTok. A file is downloadable only when the signed-in user
+uploaded it, confirmed they hold the rights (`X-Rights-Confirmation: owner`), and the server verified it.
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/api/download/upload?fileName=&videoUrl=` | yes | Raw file body, `Content-Type` `video/mp4`, `video/quicktime` or `video/webm`. Content is checked by magic bytes and must match the declared type. `413` over `MAX_UPLOAD_BYTES`, `415` wrong type. Optional `videoUrl` links the file to a TikTok video, only if the Display API confirms the user owns it (YouTube ownership can't be verified, so `422`). |
+| GET | `/api/download/mine` | yes | The user's active files |
+| POST | `/api/download/request` | yes | `{ downloadId }` or `{ platform, videoId }` -> `201 { downloadId, downloadUrl, expiresAt }`. `404` "No authorized download source is available." for missing or someone else's files |
+| GET | `/api/download/:downloadId?token=` | link token | Streams the file with `Content-Disposition: attachment`, `Cache-Control: private, no-store`, `nosniff`. `401` no or bad token, `403` token for another file, `410` expired link or file |
+| DELETE | `/api/download/:downloadId` | yes | Deletes the user's file |
+
+Files are stored under server-generated UUID keys (never user-supplied paths), and expired files are deleted
+by a cleanup job every 10 minutes. When a user analyzes a TikTok video they linked a file to,
+`downloadAvailable` is `true` and `downloadId` is included.
 
 ## Getting platform credentials
 

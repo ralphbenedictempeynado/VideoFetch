@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { startDownload } from '../services/downloads.js';
+import { toApiError } from '../services/api.js';
 import StatusBadge from '../components/ui/StatusBadge.jsx';
 import Alert from '../components/ui/Alert.jsx';
 import UrlInput from '../components/video/UrlInput.jsx';
@@ -23,6 +25,20 @@ function ResultSkeleton() {
 export default function HomePage() {
   const { status, result, error, analyze } = useAnalyze();
   const resultRef = useRef(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+
+  async function onDownload() {
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      await startDownload({ downloadId: result.downloadId });
+    } catch (err) {
+      setDownloadError(toApiError(err).message);
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     if (status === 'success' || status === 'error') {
@@ -48,7 +64,9 @@ export default function HomePage() {
 
       <section ref={resultRef} aria-live="polite" className="mx-auto max-w-5xl scroll-mt-24 px-4 sm:px-6">
         {status === 'loading' && <ResultSkeleton />}
-        {status === 'success' && <VideoResult result={result} />}
+        {status === 'success' && (
+          <VideoResult result={result} notice={downloadError || undefined} downloadProps={{ onDownload, downloading }} />
+        )}
         {status === 'error' && error.details && (
           <VideoResult details={error.details} notice={error.message} />
         )}

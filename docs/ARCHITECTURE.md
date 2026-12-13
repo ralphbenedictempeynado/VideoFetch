@@ -53,6 +53,7 @@ videofetch/
 │   │   ├── components/
 │   │   │   ├── layout/            Navbar, Footer, Layout, PageShell
 │   │   │   ├── ui/                Logo, ThemeToggle, StatusBadge, ...
+│   │   │   ├── account/           MyFiles (uploads, links)
 │   │   │   ├── home/              HowItWorksSection
 │   │   │   └── video/             UrlInput, VideoPreview, VideoResult, DownloadPanel
 │   │   ├── context/               ThemeContext, AuthContext
@@ -93,6 +94,6 @@ videofetch/
 | 2 | URL validation, platform detection, video ID extraction, endpoints | Done |
 | 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Done |
 | 4 | Landing page, URL input, preview, download status, account page | Done |
-| 5 | Authorized uploads, permission checks, temporary links, expiry | Next |
-| 6 | Security hardening and full test pass | |
+| 5 | Authorized uploads, permission checks, temporary links, expiry | Done |
+| 6 | Security hardening and full test pass | Next |
 | 7 | Deployment | |

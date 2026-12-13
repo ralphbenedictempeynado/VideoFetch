@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { LoaderCircle, LogOut } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import Alert from '../components/ui/Alert.jsx';
+import MyFiles from '../components/account/MyFiles.jsx';
 import { connectTikTok, disconnectTikTok } from '../services/auth.js';
 import { toApiError } from '../services/api.js';
 
@@ -118,7 +119,7 @@ function TikTokLink() {
 }
 
 export default function AccountPage() {
-  const { user, loading, signOut } = useAuth();
+  const { user, tiktok, loading, signOut } = useAuth();
   const [params] = useSearchParams();
   const tiktokResult = params.get('tiktok');
 
@@ -143,6 +144,7 @@ export default function AccountPage() {
               </button>
             </div>
             <TikTokLink />
+            <MyFiles tiktokLinked={Boolean(tiktok?.linked)} />
           </>
         ) : (
           <AuthForm />
