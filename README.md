@@ -8,7 +8,7 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phases 1 to 5 (setup, URL processing, platform integrations, frontend, authorized downloads) are complete. See the phase table in `docs/ARCHITECTURE.md`.
+Phases 1 to 6 (setup, URL processing, platform integrations, frontend, authorized downloads, security and testing) are complete. See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 
@@ -164,6 +164,27 @@ uploaded it, confirmed they hold the rights (`X-Rights-Confirmation: owner`), an
 Files are stored under server-generated UUID keys (never user-supplied paths), and expired files are deleted
 by a cleanup job every 10 minutes. When a user analyzes a TikTok video they linked a file to,
 `downloadAvailable` is `true` and `downloadId` is included.
+
+## Security summary
+
+* **SSRF**: user URLs are parsed with WHATWG `URL`, hostnames matched exactly against per-platform allowlists
+  (lookalikes, IPs, credentials, custom ports and non-HTTP schemes rejected). Only validated IDs reach fixed
+  official endpoints, and redirects are refused (`redirect: 'error'`). TikTok share links are resolved hop by
+  hop, never leaving TikTok's HTTPS hosts.
+* **Headers**: Helmet on the API with `default-src 'none'`, `frame-ancestors 'none'`, `no-referrer`, HSTS.
+  The frontend's `vercel.json` sets a CSP that allows only its own scripts and the official YouTube/TikTok embeds.
+* **CORS**: explicit origin allowlist (`CORS_ORIGINS`), no credentialed CORS.
+* **Rate limiting**: global per-IP limit, stricter limits on analyze, login/register and uploads.
+* **Auth**: bcrypt (cost 12), HS256 JWTs with server-side revocation on logout, constant-time-ish login.
+* **OAuth**: one-time, expiring `state`; TikTok tokens AES-256-GCM encrypted at rest; client secret never leaves
+  the backend.
+* **Files**: magic-byte type checks, size limits while streaming, server-generated keys, path traversal guard,
+  signed links bound to user and file, expiry with automatic deletion, `Content-Disposition: attachment`,
+  `nosniff`, `no-store`.
+* **Errors and logs**: generic 500 messages; logs never include bodies or headers, and `token`, `code`,
+  `state` and similar query values are redacted.
+* JWTs are stored in `localStorage` for simplicity. The strict CSP limits XSS exposure; moving to an
+  httpOnly cookie is a possible future hardening.
 
 ## Getting platform credentials
 

@@ -1,6 +1,7 @@
 // Central error handling. Never leaks stack traces or internal messages to clients.
 import { ApiError, sendError } from '../utils/response.js';
 import { env } from '../config/environment.js';
+import { logger, redactUrl } from '../utils/logger.js';
 
 export function notFoundHandler(req, res) {
   return sendError(res, 'Resource not found.', 404);
@@ -20,10 +21,12 @@ export function errorHandler(err, req, res, next) {
     return sendError(res, 'Request body is too large.', 413);
   }
 
-  if (!env.isTest) {
-    // Log only the message and stack, never request bodies or headers (may hold secrets).
-    console.error(`[error] ${req.method} ${req.originalUrl}: ${err?.message}`);
-    if (!env.isProduction && err?.stack) console.error(err.stack);
-  }
+  // Log only the message (and stack outside production), never request bodies, headers or tokens.
+  logger.error('unhandled error', {
+    method: req.method,
+    path: redactUrl(req.originalUrl),
+    error: err?.message,
+    ...(env.isProduction ? {} : { stack: err?.stack }),
+  });
   return sendError(res, 'An unexpected error occurred.', 500);
 }

@@ -34,5 +34,9 @@ async function shutdown(signal) {
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 
+process.on('unhandledRejection', (reason) => {
+  console.error(`[videofetch] Unhandled rejection: ${reason instanceof Error ? reason.message : String(reason)}`);
+});
+
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));

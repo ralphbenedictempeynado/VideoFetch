@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
-import { readdir } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { createApp } from '../src/app.js';
 import { createAuthRouter } from '../src/routes/auth.routes.js';
 import { createVideoRouter } from '../src/routes/video.routes.js';
@@ -69,6 +69,7 @@ function upload(token, body, { type = 'video/mp4', rights = 'owner', query = {} 
 }
 
 beforeAll(async () => {
+  await rm(STORAGE, { recursive: true, force: true });
   await prisma.video.deleteMany({ where: { videoId: { in: [TT_MINE, TT_NOT_MINE] } } });
   const owner = await makeUser(OWNER);
   ownerToken = owner.token;

@@ -2,6 +2,7 @@ import { getMetadata, getStoredVideo, platformLinks } from '../services/metadata
 import { MetadataUnavailableError, VideoNotFoundError } from '../services/errors.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 import { findAuthorizedForVideo } from '../services/download.service.js';
+import { logger } from '../utils/logger.js';
 
 const METADATA_UNAVAILABLE = 'Video information is currently unavailable.';
 
@@ -31,7 +32,7 @@ export function createVideoController(deps = {}) {
         return sendError(res, err.message, 404, { code: 'VIDEO_UNAVAILABLE', platform, videoId, ...links });
       }
       if (err instanceof MetadataUnavailableError) {
-        if (process.env.NODE_ENV !== 'test') console.warn(`[metadata] ${platform}/${videoId}: ${err.reason}`);
+        logger.warn('metadata unavailable', { platform, videoId, reason: err.reason });
         return sendError(res, METADATA_UNAVAILABLE, 503, { code: 'METADATA_UNAVAILABLE', platform, videoId, ...links });
       }
       return next(err);

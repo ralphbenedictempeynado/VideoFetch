@@ -95,5 +95,5 @@ videofetch/
 | 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Done |
 | 4 | Landing page, URL input, preview, download status, account page | Done |
 | 5 | Authorized uploads, permission checks, temporary links, expiry | Done |
-| 6 | Security hardening and full test pass | Next |
-| 7 | Deployment | |
+| 6 | Security hardening and full test pass | Done |
+| 7 | Deployment | Next |
