@@ -263,5 +263,13 @@ export async function cleanupExpired() {
     await storage.remove(row.filePath);
     await prisma.download.update({ where: { id: row.id }, data: { permissionStatus: 'expired' } });
   }
+  // Platform metadata cache: delete rows not refreshed within 30 days (YouTube API policy).
+  // Rows referenced by an active upload are kept.
+  await prisma.video.deleteMany({
+    where: {
+      updatedAt: { lt: new Date(Date.now() - 30 * 24 * 3600 * 1000) },
+      downloads: { none: { permissionStatus: 'granted' } },
+    },
+  });
   return expired.length;
 }

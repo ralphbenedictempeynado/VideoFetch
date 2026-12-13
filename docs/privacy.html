@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy · VideoFetch</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="legal.css"></head><body>
+<header><div><a href="./"><img src="icon.svg" alt="">VideoFetch</a><nav><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a></nav></div></header>
+<main>
+<h1>Privacy Policy</h1><p class="updated">Last updated: December 14, 2026</p>
+<p>This policy explains what information VideoFetch (the "Service") collects, how it is used, and the choices you have.</p>
+
+<h2>1. Information we collect</h2>
+<table>
+<tr><th>Data</th><th>When</th><th>Why</th></tr>
+<tr><td>Video links you analyze, and the video IDs extracted from them</td><td>When you click Analyze</td><td>To look up public video details through official APIs</td></tr>
+<tr><td>Public video metadata (title, creator name, thumbnail URL, duration, embeddable status)</td><td>Returned by the YouTube Data API or TikTok</td><td>Cached to answer repeat requests faster and use less API quota</td></tr>
+<tr><td>Email address and a salted bcrypt hash of your password</td><td>If you create an account</td><td>To sign you in. Plain-text passwords are never stored</td></tr>
+<tr><td>TikTok open ID, granted scopes, and access and refresh tokens</td><td>If you connect TikTok</td><td>To read your basic profile and video list. Tokens are encrypted at rest (AES-256-GCM)</td></tr>
+<tr><td>Video files you upload, with file name, size and type</td><td>If you upload a file</td><td>To give you private, expiring download links</td></tr>
+<tr><td>IP address, request path, status code and timing</td><td>Every request</td><td>Rate limiting, security and debugging. Secret values in URLs are redacted from logs</td></tr>
+</table>
+
+<h2>2. TikTok data</h2>
+<p>If you connect TikTok through TikTok Login Kit, VideoFetch requests only the <code>user.info.basic</code> and <code>video.list</code> scopes. We use them only to show full details (such as duration) for videos you posted, and to confirm that a file you upload and link to a TikTok video belongs to your account. We do not post to TikTok, do not read your private messages, and do not download your TikTok videos. You can disconnect at any time on the Account page; we then revoke the token with TikTok and delete it from our database.</p>
+
+<h2>3. YouTube data</h2>
+<p>VideoFetch uses YouTube API Services to read public video information. By using these features you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's handling of data is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. VideoFetch does not access any YouTube account data. Cached YouTube metadata is refreshed or deleted within 30 days.</p>
+
+<h2>4. Embedded players</h2>
+<p>Official YouTube and TikTok players load only after you press play on a preview. When they load, YouTube or TikTok may collect data under their own privacy policies. YouTube embeds use the privacy-enhanced youtube-nocookie.com domain.</p>
+
+<h2>5. How long we keep data</h2>
+<ul>
+<li>Uploaded files: deleted automatically when they expire (by default 24 hours after upload) or when you delete them.</li>
+<li>Download links: expire after 15 minutes.</li>
+<li>Account data and TikTok tokens: kept until you delete your account or disconnect TikTok.</li>
+<li>Server logs: kept for a limited period for security and then discarded.</li>
+</ul>
+
+<h2>6. Sharing</h2>
+<p>We do not sell or rent personal data and do not use it for advertising. Data is shared only with service providers that run the Service for us (hosting, database and file storage), with YouTube or TikTok as needed to make the API calls you request, or when required by law.</p>
+
+<h2>7. Security</h2>
+<p>Connections use HTTPS. Passwords are hashed, OAuth tokens are encrypted, uploaded files are stored privately under random names, and downloads require a signed link tied to your account. No method of storage is perfectly secure, but we work to protect your information.</p>
+
+<h2>8. Your choices and rights</h2>
+<p>You can use VideoFetch without an account. If you have one, you can delete your files, disconnect TikTok, and ask us to delete your account and all associated data, or to give you a copy of it. Depending on where you live you may have additional rights, such as correction or objection; contact us to exercise them.</p>
+
+<h2>9. Children</h2>
+<p>VideoFetch is not directed to children under 13, and we do not knowingly collect their personal information.</p>
+
+<h2>10. Changes</h2>
+<p>We may update this policy. The date at the top shows the latest version.</p>
+
+<h2>11. Contact</h2>
+<p>Privacy questions or requests: <a href="https://github.com/ralphbenedictempeynado/VideoFetch/issues">open an issue on GitHub</a>.</p>
+</main>
+<footer>&copy; 2026 VideoFetch. Questions: <a href="https://github.com/ralphbenedictempeynado/VideoFetch/issues">open an issue on GitHub</a>.</footer>
+</body></html>
