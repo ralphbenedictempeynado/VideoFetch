@@ -9,6 +9,6 @@ describe('environment configuration', () => {
 
   it('never exposes secrets as mutable config', () => {
     expect(Object.isFrozen(env)).toBe(true);
-    expect(Object.isFrozen(env.tiktok)).toBe(true);
+    expect(Object.isFrozen(env.storage)).toBe(true);
   });
 });

@@ -3,9 +3,8 @@ import { api } from './api.js';
 export const ALLOWED_UPLOAD_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
 
 /** Streams the raw file to the backend. The server verifies type, size and ownership claims. */
-export async function uploadFile(file, { videoUrl, onProgress } = {}) {
+export async function uploadFile(file, { onProgress } = {}) {
   const params = { fileName: file.name };
-  if (videoUrl) params.videoUrl = videoUrl;
   const { data } = await api.post('/download/upload', file, {
     params,
     timeout: 0,

@@ -5,11 +5,10 @@ import { createApp } from '../src/app.js';
 import { createVideoRouter } from '../src/routes/video.routes.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
 import { disconnectDatabase, getPrisma } from '../src/config/database.js';
-import { fakeFetch, OEMBED_ENDPOINT, YT_ENDPOINT, youtubeItem } from './helpers/fakeFetch.js';
+import { fakeFetch, YT_ENDPOINT, youtubeItem } from './helpers/fakeFetch.js';
 
 const YT = 'metaTest001';
 const YT_PRIVATE = 'metaPrivate';
-const TT = '7111111111111111111';
 const prisma = getPrisma();
 
 let ytStatus;
@@ -19,16 +18,15 @@ const fetchImpl = fakeFetch({
     const id = url.searchParams.get('id');
     return { status: 200, body: { items: id === YT_PRIVATE ? [] : [youtubeItem(id)] } };
   },
-  [OEMBED_ENDPOINT]: () => ({ status: 200, body: { title: 'TikTok clip', author_name: 'creator', thumbnail_url: 'https://p16.tiktokcdn.com/t.jpg' } }),
 });
 
 const unlimited = createRateLimiter({ limit: 10_000 });
 const app = createApp({
   globalLimiter: unlimited,
-  videoRouter: createVideoRouter({ analyzeLimiter: unlimited, services: { youtube: { fetchImpl }, tiktok: { fetchImpl } } }),
+  videoRouter: createVideoRouter({ analyzeLimiter: unlimited, services: { youtube: { fetchImpl } } }),
 });
 
-const ids = [YT, YT_PRIVATE, TT];
+const ids = [YT, YT_PRIVATE];
 beforeEach(async () => {
   ytStatus = 200;
   fetchImpl.mockClear();
@@ -50,7 +48,6 @@ describe('metadata retrieval', () => {
       platform: 'youtube',
       videoId: YT,
       metadata: { title: 'Official test video', creator: 'Test Channel', duration: 213, embeddable: true },
-      ownedByUser: false,
       downloadAvailable: false,
     });
     const row = await prisma.video.findUnique({ where: { platform_videoId: { platform: 'youtube', videoId: YT } } });
@@ -88,18 +85,6 @@ describe('metadata retrieval', () => {
     const res = await analyze(`https://youtu.be/${YT}`);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ success: true, metadataStale: true, metadata: { title: 'Official test video' } });
-  });
-
-  it('fetches TikTok metadata through oEmbed and does not invent a duration', async () => {
-    const res = await analyze(`https://www.tiktok.com/@creator/video/${TT}`);
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({
-      success: true,
-      platform: 'tiktok',
-      metadata: { title: 'TikTok clip', creator: 'creator', duration: null },
-      embedUrl: `https://www.tiktok.com/player/v1/${TT}`,
-      downloadAvailable: false,
-    });
   });
 
   it('never marks a video as downloadable just because metadata exists', async () => {

@@ -1,10 +1,10 @@
 import { ClipboardPaste, Download, Eye, ScanSearch } from 'lucide-react';
 
 const STEPS = [
-  { icon: ClipboardPaste, title: 'Paste a URL', text: 'Drop in a YouTube or TikTok video link. We check it against an exact list of official domains.' },
+  { icon: ClipboardPaste, title: 'Paste a URL', text: 'Drop in a YouTube video link. We check it against an exact list of official domains.' },
   { icon: ScanSearch, title: 'Analyze the video', text: 'VideoFetch detects the platform and asks the official API for the video’s public details.' },
   { icon: Eye, title: 'Preview the details', text: 'See the title, creator, duration and thumbnail, and play the official embedded preview.' },
-  { icon: Download, title: 'Download authorized media', text: 'Download only when the source authorizes it, such as your own uploads. Otherwise we link to the official option.' },
+  { icon: Download, title: 'Download authorized media', text: 'Download only files you uploaded and own, from My files. For YouTube videos we link to the official option.' },
 ];
 
 export default function HowItWorksSection({ headingLevel = 'h2' }) {

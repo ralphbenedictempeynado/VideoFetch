@@ -23,11 +23,9 @@ Cloudflare R2 example: `S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.co
 2. In Render choose **New > Blueprint**, select the repo. Render reads `render.yaml` and creates
    `videofetch-db` (PostgreSQL 16) and `videofetch-api`.
 3. Fill in the prompted variables:
-   * `TOKEN_ENCRYPTION_KEY`: `openssl rand -hex 32`
-   * `CORS_ORIGINS` and `FRONTEND_URL`: your Vercel URL, e.g. `https://videofetch.vercel.app`
+   * `CORS_ORIGINS`: your Vercel URL, e.g. `https://videofetch.vercel.app`
      (you can set a placeholder now and update it after step 4)
-   * `YOUTUBE_API_KEY`, `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`
-   * `TIKTOK_REDIRECT_URI`: `https://<your-api>.onrender.com/api/auth/tiktok/callback`
+   * `YOUTUBE_API_KEY`
    * `S3_*` from step 1
 4. Deploy. The start command runs `prisma migrate deploy` before starting the server, and Render checks
    `/api/health`, which returns `200` only when the database is reachable.
@@ -50,15 +48,12 @@ Cloudflare R2 example: `S3_ENDPOINT=https://<account_id>.r2.cloudflarestorage.co
    * `VITE_CONTACT_EMAIL` (optional)
 3. Deploy. `vercel.json` adds SPA rewrites, long-cache headers for hashed assets, and the security headers
    (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy).
-4. Put the final Vercel URL into the backend's `CORS_ORIGINS` and `FRONTEND_URL`, then redeploy the backend.
+4. Put the final Vercel URL into the backend's `CORS_ORIGINS`, then redeploy the backend.
 
-## 4. Platform consoles
+## 4. Google Cloud
 
 * **Google Cloud**: restrict the YouTube API key to "YouTube Data API v3". Server keys can't be restricted by
   HTTP referrer; restrict by IP if your host has static egress.
-* **TikTok for Developers**: add the production redirect URI exactly as `TIKTOK_REDIRECT_URI`, and add the
-  Vercel domain as the app's website. Login Kit and the Display API (`user.info.basic`, `video.list`) need app
-  review before non-test users can connect.
 
 ## 5. Verify production
 
@@ -72,7 +67,7 @@ curl -s -X POST $API/api/video/analyze -H 'Content-Type: application/json' \
 curl -sI -H 'Origin: https://evil.example' $API/api/health | grep -i access-control   # nothing
 ```
 
-Then in the browser: analyze a YouTube and a TikTok link, play the embedded preview, create an account,
+Then in the browser: analyze a YouTube link, play the embedded preview, create an account,
 upload a small MP4 on the Account page, and download it from "My files".
 
 ## Database migrations
@@ -89,11 +84,8 @@ upload a small MP4 on the Account page, and download it from "My files".
 | `NODE_ENV` | `production` | Enables JSON logs, trust proxy, strict secret checks |
 | `DATABASE_URL` | from the managed database | |
 | `JWT_SECRET` | 64 random hex chars | At least 32 characters is required |
-| `TOKEN_ENCRYPTION_KEY` | 64 hex chars | Changing it invalidates linked TikTok accounts |
 | `CORS_ORIGINS` | `https://videofetch.vercel.app` | Comma-separated |
-| `FRONTEND_URL` | `https://videofetch.vercel.app` | OAuth callback redirect target |
 | `YOUTUBE_API_KEY` | | |
-| `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` / `TIKTOK_REDIRECT_URI` | | |
 | `STORAGE_DRIVER` | `s3` | Container disks on Render/Railway are ephemeral |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | | `S3_FORCE_PATH_STYLE=true` for MinIO |
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX`, `MAX_UPLOAD_BYTES`, `DOWNLOAD_LINK_TTL_SECONDS`, `FILE_RETENTION_HOURS`, `METADATA_CACHE_HOURS` | | Optional tuning |

@@ -3,33 +3,23 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createVideoRouter } from '../src/routes/video.routes.js';
-import { createUrlValidator } from '../src/validators/url.validator.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
-import { ShortLinkError } from '../src/services/tiktokShortLink.service.js';
 import { disconnectDatabase, getPrisma } from '../src/config/database.js';
-import { fakeFetch, OEMBED_ENDPOINT, YT_ENDPOINT } from './helpers/fakeFetch.js';
+import { fakeFetch, YT_ENDPOINT } from './helpers/fakeFetch.js';
 
 const YT = 'aTestVid001';
 const TT = '7000000000000000001';
 
-// Fake resolver so tests never hit the network.
-async function fakeResolver(url) {
-  if (url.pathname.includes('ZMgood')) return { videoId: TT, username: 'creator' };
-  throw new ShortLinkError('unresolvable');
-}
-
 // Platform APIs report "temporarily unavailable" here; metadata.api.test.js covers successful retrieval.
 const fetchImpl = fakeFetch({
   [YT_ENDPOINT]: () => ({ status: 503, body: { error: { errors: [{ reason: 'backendError' }] } } }),
-  [OEMBED_ENDPOINT]: () => ({ status: 500, body: {} }),
 });
-const services = { youtube: { fetchImpl }, tiktok: { fetchImpl } };
+const services = { youtube: { fetchImpl } };
 
 const unlimited = createRateLimiter({ limit: 10_000 });
 const app = createApp({
   globalLimiter: unlimited,
   videoRouter: createVideoRouter({
-    urlValidator: createUrlValidator({ resolveShortLink: fakeResolver }),
     analyzeLimiter: unlimited,
     services,
   }),
@@ -80,29 +70,24 @@ describe('POST /api/video/analyze', () => {
     expect(res.body).toMatchObject({ success: true, platform: 'youtube', videoId: YT });
   });
 
-  it('recognizes a TikTok URL and reports unavailable metadata honestly with the official link', async () => {
+  it('rejects TikTok URLs as an unsupported platform', async () => {
     const res = await analyze({ url: `https://www.tiktok.com/@creator/video/${TT}` });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, message: 'This platform is not supported.', code: 'UNSUPPORTED_PLATFORM' });
+  });
+
+  it('reports unavailable metadata honestly, with the official links', async () => {
+    const res = await analyze({ url: 'https://www.youtube.com/watch?v=notCached01' });
     expect(res.status).toBe(503);
     expect(res.body).toEqual({
       success: false,
       message: 'Video information is currently unavailable.',
       code: 'METADATA_UNAVAILABLE',
-      platform: 'tiktok',
-      videoId: TT,
-      watchUrl: `https://www.tiktok.com/@creator/video/${TT}`,
-      embedUrl: `https://www.tiktok.com/player/v1/${TT}`,
+      platform: 'youtube',
+      videoId: 'notCached01',
+      watchUrl: 'https://www.youtube.com/watch?v=notCached01',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/notCached01',
     });
-  });
-
-  it('resolves a TikTok share short link through the controlled resolver', async () => {
-    const res = await analyze({ url: 'https://vm.tiktok.com/ZMgood1/' });
-    expect(res.body).toMatchObject({ platform: 'tiktok', videoId: TT });
-  });
-
-  it('returns 422 when a short link cannot be resolved', async () => {
-    const res = await analyze({ url: 'https://vm.tiktok.com/ZMbad12/' });
-    expect(res.status).toBe(422);
-    expect(res.body.success).toBe(false);
   });
 
   it('rejects missing URL input', async () => {
@@ -149,13 +134,13 @@ describe('GET /api/video/:platform/:videoId', () => {
   });
 
   it('returns 404 when nothing has been processed', async () => {
-    const res = await request(app).get(`/api/video/tiktok/${TT}`);
+    const res = await request(app).get('/api/video/youtube/neverSeen01');
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ success: false, message: 'Video information is currently unavailable.' });
   });
 
   it('rejects unsupported platforms', async () => {
-    const res = await request(app).get('/api/video/vimeo/123');
+    const res = await request(app).get(`/api/video/tiktok/${TT}`);
     expect(res.status).toBe(400);
   });
 
@@ -171,8 +156,7 @@ describe('rate limiting', () => {
     const limited = createApp({
       globalLimiter: unlimited,
       videoRouter: createVideoRouter({
-        urlValidator: createUrlValidator({ resolveShortLink: fakeResolver }),
-        analyzeLimiter: createRateLimiter({ windowMs: 60_000, limit: 2 }),
+            analyzeLimiter: createRateLimiter({ windowMs: 60_000, limit: 2 }),
         services,
       }),
     });

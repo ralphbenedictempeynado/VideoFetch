@@ -1,6 +1,6 @@
 # VideoFetch
 
-Paste a YouTube or TikTok link, see the video's details, preview it, and download media when an authorized
+Paste a YouTube link, see the video's details, preview it, and download media when an authorized
 source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 > VideoFetch uses only official platform APIs and embeds. It does not bypass DRM, paywalls, private videos or
@@ -54,9 +54,6 @@ the database.
 | `JWT_EXPIRES_IN` | no | Token lifetime, default `1h` |
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX` | no | Rate limiting window and request cap |
 | `YOUTUBE_API_KEY` | for YouTube metadata | YouTube Data API v3 key (server-side only). Without it YouTube analysis returns "Video information is currently unavailable." |
-| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` | for TikTok linking | TikTok Login Kit app credentials. Public TikTok metadata (oEmbed) works without them |
-| `TOKEN_ENCRYPTION_KEY` | for TikTok linking | 64 hex chars; encrypts stored OAuth tokens (AES-256-GCM) |
-| `FRONTEND_URL` | no | Where the TikTok OAuth callback redirects the browser |
 | `METADATA_CACHE_HOURS` | no | How long cached metadata is reused, default `24` |
 | `STORAGE_DRIVER` | no | `local` (default) or `s3` |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `S3_PREFIX` | with `s3` | S3-compatible bucket (private) |
@@ -100,9 +97,6 @@ Accepted URLs
 
 * YouTube: `youtube.com`, `www.`, `m.`, `music.` (`/watch?v=`, `/shorts/`, `/embed/`, `/live/`), `youtu.be/ID`,
   `youtube-nocookie.com/embed/ID`
-* TikTok: `tiktok.com/@user/video/ID` (`www.`, `m.`), `tiktok.com/embed/v2/ID`
-* TikTok share links `vm.tiktok.com/CODE`, `vt.tiktok.com/CODE`, `tiktok.com/t/CODE`, resolved by a controlled
-  resolver that never follows redirects off TikTok's own HTTPS hosts (max 3 hops, 5 s timeout)
 
 Success (`200`):
 ```json
@@ -119,11 +113,9 @@ Success (`200`):
 ```
 
 Errors: `400` "Please provide a video URL." / "Invalid video URL." / "This platform is not supported.",
-`422` short link could not be resolved, `429` rate limited.
+`429` rate limited. TikTok and all other non-YouTube links return "This platform is not supported."
 
-Metadata sources: YouTube Data API v3 `videos.list` (title, channel, thumbnail, duration, embeddable). TikTok
-oEmbed (title, creator, thumbnail; no duration). If the signed-in user linked TikTok and the video is theirs,
-the Display API `/v2/video/query/` adds duration and `ownedByUser: true`. Fields a platform does not return stay
+Metadata source: YouTube Data API v3 `videos.list` (title, channel, thumbnail, duration, embeddable). Fields the API does not return stay
 `null`. Results are cached in `Video`; stale cache is served if the platform is temporarily down
 (`metadataStale: true`).
 
@@ -146,41 +138,35 @@ to 10 requests per 15 minutes per IP.
 | POST | `/api/auth/register` | no | `{ email, password }` (8 to 128 chars) -> `201 { user, token }` |
 | POST | `/api/auth/login` | no | `{ email, password }` -> `{ user, token }`, `401` on bad credentials |
 | POST | `/api/auth/logout` | yes | Invalidates all of the user's existing tokens |
-| GET | `/api/auth/profile` | yes | `{ user, tiktok: { configured, linked, scope } }` |
-| POST | `/api/auth/tiktok/connect` | yes | `{ authorizeUrl }` for TikTok Login Kit (scopes `user.info.basic,video.list`) |
-| GET | `/api/auth/tiktok/callback` | no | OAuth redirect target; checks one-time `state`, stores encrypted tokens, redirects to `FRONTEND_URL/account` |
-| DELETE | `/api/auth/tiktok` | yes | Revokes and deletes the linked TikTok tokens |
+| GET | `/api/auth/profile` | yes | `{ user }` |
 
 ### Authorized downloads
 
-VideoFetch never downloads media from YouTube or TikTok. A file is downloadable only when the signed-in user
+VideoFetch never downloads media from YouTube. A file is downloadable only when the signed-in user
 uploaded it, confirmed they hold the rights (`X-Rights-Confirmation: owner`), and the server verified it.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| POST | `/api/download/upload?fileName=&videoUrl=` | yes | Raw file body, `Content-Type` `video/mp4`, `video/quicktime` or `video/webm`. Content is checked by magic bytes and must match the declared type. `413` over `MAX_UPLOAD_BYTES`, `415` wrong type. Optional `videoUrl` links the file to a TikTok video, only if the Display API confirms the user owns it (YouTube ownership can't be verified, so `422`). |
+| POST | `/api/download/upload?fileName=` | yes | Raw file body, `Content-Type` `video/mp4`, `video/quicktime` or `video/webm`. Content is checked by magic bytes and must match the declared type. `413` over `MAX_UPLOAD_BYTES`, `415` wrong type. |
 | GET | `/api/download/mine` | yes | The user's active files |
-| POST | `/api/download/request` | yes | `{ downloadId }` or `{ platform, videoId }` -> `201 { downloadId, downloadUrl, expiresAt }`. `404` "No authorized download source is available." for missing or someone else's files |
+| POST | `/api/download/request` | yes | `{ downloadId }` -> `201 { downloadId, downloadUrl, expiresAt }`. `404` "No authorized download source is available." for missing or someone else's files |
 | GET | `/api/download/:downloadId?token=` | link token | Streams the file with `Content-Disposition: attachment`, `Cache-Control: private, no-store`, `nosniff`. `401` no or bad token, `403` token for another file, `410` expired link or file |
 | DELETE | `/api/download/:downloadId` | yes | Deletes the user's file |
 
 Files are stored under server-generated UUID keys (never user-supplied paths), and expired files are deleted
-by a cleanup job every 10 minutes. When a user analyzes a TikTok video they linked a file to,
-`downloadAvailable` is `true` and `downloadId` is included.
+by a cleanup job every 10 minutes. `downloadAvailable` in analyze responses is always `false` for YouTube
+videos, because YouTube offers no authorized download source.
 
 ## Security summary
 
 * **SSRF**: user URLs are parsed with WHATWG `URL`, hostnames matched exactly against per-platform allowlists
   (lookalikes, IPs, credentials, custom ports and non-HTTP schemes rejected). Only validated IDs reach fixed
-  official endpoints, and redirects are refused (`redirect: 'error'`). TikTok share links are resolved hop by
-  hop, never leaving TikTok's HTTPS hosts.
+  official endpoints, and redirects are refused (`redirect: 'error'`).
 * **Headers**: Helmet on the API with `default-src 'none'`, `frame-ancestors 'none'`, `no-referrer`, HSTS.
-  The frontend's `vercel.json` sets a CSP that allows only its own scripts and the official YouTube/TikTok embeds.
+  The frontend's `vercel.json` sets a CSP that allows only its own scripts and the official YouTube embed.
 * **CORS**: explicit origin allowlist (`CORS_ORIGINS`), no credentialed CORS.
 * **Rate limiting**: global per-IP limit, stricter limits on analyze, login/register and uploads.
 * **Auth**: bcrypt (cost 12), HS256 JWTs with server-side revocation on logout, constant-time-ish login.
-* **OAuth**: one-time, expiring `state`; TikTok tokens AES-256-GCM encrypted at rest; client secret never leaves
-  the backend.
 * **Files**: magic-byte type checks, size limits while streaming, server-generated keys, path traversal guard,
   signed links bound to user and file, expiry with automatic deletion, `Content-Disposition: attachment`,
   `nosniff`, `no-store`.
@@ -189,12 +175,9 @@ by a cleanup job every 10 minutes. When a user analyzes a TikTok video they link
 * JWTs are stored in `localStorage` for simplicity. The strict CSP limits XSS exposure; moving to an
   httpOnly cookie is a possible future hardening.
 
-## Getting platform credentials
+## Getting a YouTube API key
 
-**YouTube Data API v3**: in Google Cloud Console create a project, enable "YouTube Data API v3", create an API
+In Google Cloud Console create a project, enable "YouTube Data API v3", create an API
 key, and restrict it to that API (and to your backend's IP in production). Each analyze costs 1 quota unit
 (default quota 10,000/day), and cached results cost nothing.
 
-**TikTok**: at developers.tiktok.com create an app, add Login Kit (Web) and the Display API, request the
-`user.info.basic` and `video.list` scopes, and register `TIKTOK_REDIRECT_URI` exactly (for example
-`https://your-api.onrender.com/api/auth/tiktok/callback`).

@@ -10,8 +10,7 @@ export default function VideoPreview({ platform, title, thumbnailUrl, embedUrl, 
   const [playing, setPlaying] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const canEmbed = Boolean(embedUrl) && embeddable !== false;
-  const isTikTok = platform === 'tiktok';
-  const aspect = isTikTok ? 'aspect-[9/16] max-h-[560px] mx-auto' : 'aspect-video';
+  const aspect = 'aspect-video';
 
   if (playing && canEmbed) {
     return (

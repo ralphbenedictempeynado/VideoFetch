@@ -1,7 +1,7 @@
 {
   "name": "VideoFetch",
   "short_name": "VideoFetch",
-  "description": "Analyze YouTube and TikTok links, preview videos, and download authorized media.",
+  "description": "Analyze YouTube links, preview videos, and download authorized media.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#020617",

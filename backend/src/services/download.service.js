@@ -1,22 +1,14 @@
 // Authorized download management.
 //
-// A file is downloadable only when its permission is verifiable by VideoFetch:
-//   * the signed-in user uploaded it and confirmed they hold the rights to it, and
-//   * optionally linked it to a platform video that the platform itself confirms they own
-//     (TikTok Display API). YouTube ownership cannot be verified with an API key, so YouTube
-//     links are refused.
-// Nothing here ever fetches media from YouTube or TikTok.
+// A file is downloadable only when the signed-in user uploaded it and confirmed they hold the
+// rights to it. Nothing here ever fetches media from YouTube.
 import { Transform } from 'node:stream';
 import jwt from 'jsonwebtoken';
 import { getPrisma } from '../config/database.js';
 import { env } from '../config/environment.js';
 import { ApiError } from '../utils/response.js';
 import { ALLOWED_TYPES, sanitizeFileName, sniffVideoType } from '../utils/fileType.js';
-import { detectPlatform } from '../utils/platformDetector.js';
 import * as storage from './storage.service.js';
-import { getAccessToken } from './tiktokAccount.service.js';
-import { queryOwnVideo, fetchTikTokOEmbed } from './tiktok.service.js';
-import { MetadataUnavailableError } from './errors.js';
 
 const NO_SOURCE = 'No authorized download source is available.';
 const SNIFF_BYTES = 64;
@@ -64,49 +56,11 @@ class ValidationStream extends Transform {
   }
 }
 
-/** Confirms the user owns the platform video. Returns the Video row id to link. */
-async function verifyOwnership(user, videoUrl, deps = {}) {
-  const detection = detectPlatform(videoUrl);
-  if (!detection.ok || detection.needsResolution) {
-    throw new ApiError(400, 'Provide the full video URL to link this upload.');
-  }
-  if (detection.platform !== 'tiktok') {
-    throw new ApiError(422, 'Ownership of YouTube videos cannot be verified. Upload without linking instead.');
-  }
-  const token = await getAccessToken(user.id, deps);
-  if (!token) throw new ApiError(403, 'Connect your TikTok account to link uploads to your TikTok videos.');
-  const own = await queryOwnVideo(detection.videoId, token, deps);
-  if (!own) throw new ApiError(403, 'TikTok did not confirm that this video belongs to your account.');
-
-  let meta = { title: own.title, duration: own.duration, thumbnailUrl: own.thumbnailUrl };
-  try {
-    const pub = await fetchTikTokOEmbed(detection.videoId, null, deps);
-    meta = { ...pub, ...Object.fromEntries(Object.entries(meta).filter(([, v]) => v != null)) };
-  } catch {
-    // oEmbed is optional here.
-  }
-  const prisma = getPrisma();
-  const video = await prisma.video.upsert({
-    where: { platform_videoId: { platform: 'tiktok', videoId: detection.videoId } },
-    create: {
-      platform: 'tiktok',
-      videoId: detection.videoId,
-      originalUrl: own.shareUrl || `https://www.tiktok.com/player/v1/${detection.videoId}`,
-      title: meta.title ?? null,
-      creator: meta.creator ?? null,
-      thumbnailUrl: meta.thumbnailUrl ?? null,
-      duration: meta.duration ?? null,
-    },
-    update: {},
-  });
-  return video.id;
-}
-
 /**
  * Stores an uploaded file streamed from `req`.
- * @param {object} p { user, req, declaredType, contentLength, fileName, rightsConfirmed, videoUrl }
+ * @param {object} p { user, req, declaredType, contentLength, fileName, rightsConfirmed }
  */
-export async function storeUpload(p, deps = {}) {
+export async function storeUpload(p) {
   if (p.rightsConfirmed !== 'owner') {
     throw new ApiError(400, 'You must confirm that you own or are authorized to distribute this file.');
   }
@@ -114,19 +68,6 @@ export async function storeUpload(p, deps = {}) {
   if (!type) throw new ApiError(415, 'Only MP4, MOV and WebM video files are allowed.');
   if (Number.isFinite(p.contentLength) && p.contentLength > env.maxUploadBytes) {
     throw new ApiError(413, 'File is too large.');
-  }
-
-  // Verify the platform link before accepting any bytes.
-  let videoRowId = null;
-  if (p.videoUrl) {
-    try {
-      videoRowId = await verifyOwnership(p.user, p.videoUrl, deps.tiktok);
-    } catch (err) {
-      if (err instanceof MetadataUnavailableError) {
-        throw new ApiError(503, 'TikTok could not be reached to verify ownership. Please try again.');
-      }
-      throw err;
-    }
   }
 
   const key = storage.newKey(type.extension);
@@ -142,7 +83,6 @@ export async function storeUpload(p, deps = {}) {
     return await getPrisma().download.create({
       data: {
         userId: p.user.id,
-        videoId: videoRowId,
         filePath: key,
         fileName: sanitizeFileName(p.fileName, type.extension),
         fileSize: size,
@@ -150,7 +90,6 @@ export async function storeUpload(p, deps = {}) {
         permissionStatus: 'granted',
         expiresAt: new Date(Date.now() + env.fileRetentionHours * 3600 * 1000),
       },
-      include: { video: true },
     });
   } catch (err) {
     await storage.remove(key);
@@ -171,43 +110,23 @@ export function publicDownload(d) {
     permissionStatus: d.permissionStatus,
     expiresAt: d.expiresAt.toISOString(),
     createdAt: d.createdAt.toISOString(),
-    video: d.video ? { platform: d.video.platform, videoId: d.video.videoId, title: d.video.title } : null,
   };
 }
 
 export async function listForUser(userId) {
   const rows = await getPrisma().download.findMany({
     where: { userId, permissionStatus: 'granted', expiresAt: { gt: new Date() } },
-    include: { video: true },
     orderBy: { createdAt: 'desc' },
   });
   return rows;
 }
 
-/** Finds the user's authorized file for a platform video, or null. */
-export async function findAuthorizedForVideo(userId, platform, videoId) {
-  if (!userId) return null;
-  return getPrisma().download.findFirst({
-    where: {
-      userId,
-      permissionStatus: 'granted',
-      expiresAt: { gt: new Date() },
-      video: { platform, videoId },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
-}
-
 /** Creates a short-lived, signed download link for a file the user is authorized to download. */
-export async function requestLink(user, { downloadId, platform, videoId }) {
-  let row = null;
-  if (typeof downloadId === 'string') {
-    row = await getPrisma().download.findUnique({ where: { id: downloadId } }).catch(() => null);
-  } else if (typeof platform === 'string' && typeof videoId === 'string') {
-    row = await findAuthorizedForVideo(user.id, platform, videoId);
-  } else {
-    throw new ApiError(400, 'Provide a downloadId, or a platform and videoId.');
+export async function requestLink(user, { downloadId } = {}) {
+  if (typeof downloadId !== 'string' || !downloadId) {
+    throw new ApiError(400, 'Provide the downloadId of one of your files.');
   }
+  const row = await getPrisma().download.findUnique({ where: { id: downloadId } }).catch(() => null);
   // Same response whether the file does not exist or belongs to someone else.
   if (!row || row.userId !== user.id || !isActive(row)) throw new ApiError(404, NO_SOURCE);
 

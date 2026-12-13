@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DetectionError, detectPlatform } from '../src/utils/platformDetector.js';
 
 const YT = 'dQw4w9WgXcQ';
-const TT = '7234567890123456789';
+const TT = '7234567890123456789'; // TikTok IDs are no longer supported
 
 describe('YouTube URLs', () => {
   it.each([
@@ -21,7 +21,7 @@ describe('YouTube URLs', () => {
     [`https://www.youtube-nocookie.com/embed/${YT}`],
     [`  https://www.youtube.com/watch?v=${YT}  `],
   ])('detects %s', (url) => {
-    expect(detectPlatform(url)).toMatchObject({ ok: true, platform: 'youtube', videoId: YT, needsResolution: false });
+    expect(detectPlatform(url)).toMatchObject({ ok: true, platform: 'youtube', videoId: YT });
   });
 
   it.each([[`https://youtu.be/${YT}`], [`https://youtu.be/${YT}?si=abc123`], [`youtu.be/${YT}`]])(
@@ -46,34 +46,13 @@ describe('YouTube URLs', () => {
   });
 });
 
-describe('TikTok URLs', () => {
+describe('TikTok URLs (no longer supported)', () => {
   it.each([
     [`https://www.tiktok.com/@username/video/${TT}`],
-    [`https://www.tiktok.com/@user.name_1/video/${TT}?is_from_webapp=1&sender_device=pc`],
-    [`https://tiktok.com/@username/video/${TT}`],
+    ['https://vm.tiktok.com/ZMabc123/'],
     [`https://m.tiktok.com/@username/video/${TT}`],
-    [`https://www.tiktok.com/embed/v2/${TT}`],
-  ])('detects %s', (url) => {
-    expect(detectPlatform(url)).toMatchObject({ ok: true, platform: 'tiktok', videoId: TT, needsResolution: false });
-  });
-
-  it.each([['https://vm.tiktok.com/ZMabc123/'], ['https://vt.tiktok.com/ZSxyz789'], ['https://www.tiktok.com/t/ZTRabcd12/']])(
-    'flags share short link %s for controlled resolution',
-    (url) => {
-      expect(detectPlatform(url)).toMatchObject({ ok: true, platform: 'tiktok', videoId: null, needsResolution: true });
-    },
-  );
-
-  it.each([
-    ['https://www.tiktok.com/@username'],
-    ['https://www.tiktok.com/@username/video/abc'],
-    ['https://www.tiktok.com/@username/video/123'],
-    ['https://www.tiktok.com/@user/photo/7234567890123456789'],
-    ['https://www.tiktok.com/foryou'],
-    ['https://vm.tiktok.com/'],
-    ['https://vm.tiktok.com/ZM/abc/def'],
-  ])('rejects non-video TikTok URL %s', (url) => {
-    expect(detectPlatform(url)).toMatchObject({ ok: false, error: DetectionError.INVALID_VIDEO_URL });
+  ])('rejects %s as an unsupported platform', (url) => {
+    expect(detectPlatform(url)).toEqual({ ok: false, error: DetectionError.UNSUPPORTED_PLATFORM });
   });
 });
 

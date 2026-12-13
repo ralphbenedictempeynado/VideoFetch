@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FileVideo, LoaderCircle, Trash2, Upload } from 'lucide-react';
 import Alert from '../ui/Alert.jsx';
-import PlatformBadge from '../ui/PlatformBadge.jsx';
 import { ALLOWED_UPLOAD_TYPES, deleteFile, listMyFiles, startDownload, uploadFile } from '../../services/downloads.js';
 import { toApiError } from '../../services/api.js';
 
@@ -11,10 +10,9 @@ function formatBytes(n) {
   return `${(n / 1024 ** 2).toFixed(1)} MB`;
 }
 
-export default function MyFiles({ tiktokLinked }) {
+export default function MyFiles() {
   const [files, setFiles] = useState(null);
   const [file, setFile] = useState(null);
-  const [videoUrl, setVideoUrl] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
@@ -41,9 +39,8 @@ export default function MyFiles({ tiktokLinked }) {
     if (!confirmed) return setError('Please confirm that you own this video or are authorized to distribute it.');
     setProgress(0);
     try {
-      await uploadFile(file, { videoUrl: videoUrl.trim() || undefined, onProgress: setProgress });
+      await uploadFile(file, { onProgress: setProgress });
       setFile(null);
-      setVideoUrl('');
       setConfirmed(false);
       e.target.reset();
       await load();
@@ -94,14 +91,6 @@ export default function MyFiles({ tiktokLinked }) {
           <span className="truncate">{file ? `${file.name} (${formatBytes(file.size)})` : 'Choose an MP4, MOV or WebM file'}</span>
           <input type="file" accept={ALLOWED_UPLOAD_TYPES.join(',')} className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        {tiktokLinked && (
-          <div className="space-y-1">
-            <label htmlFor="link-url" className="text-xs font-medium text-slate-600 dark:text-slate-400">Optional: link to your TikTok video</label>
-            <input id="link-url" type="url" placeholder="https://www.tiktok.com/@you/video/..." value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900" />
-            <p className="text-xs text-slate-500">TikTok must confirm the video is yours. Then the download button appears when you analyze that link.</p>
-          </div>
-        )}
         <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
           I own this video or am authorized to distribute it.
@@ -127,7 +116,6 @@ export default function MyFiles({ tiktokLinked }) {
                 <p className="truncate text-sm font-medium">{f.fileName}</p>
                 <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   {formatBytes(f.fileSize)} · expires {new Date(f.expiresAt).toLocaleString()}
-                  {f.video && <PlatformBadge platform={f.video.platform} />}
                 </p>
               </div>
               <button type="button" onClick={() => onDownload(f.id)} disabled={busyId === f.id} aria-label={`Download ${f.fileName}`}

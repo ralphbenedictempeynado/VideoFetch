@@ -54,7 +54,7 @@ export default function HomePage() {
           <StatusBadge />
           <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-6xl">Your Video, Simplified.</h1>
           <p className="mt-6 max-w-xl text-lg text-slate-600 dark:text-slate-300">
-            Paste a YouTube or TikTok link to see the video&apos;s details, preview it, and download media when the source authorizes it.
+            Paste a YouTube link to see the video&apos;s details, preview it, and download media when the source authorizes it.
           </p>
           <div className="mt-10 w-full">
             <UrlInput onSubmit={analyze} loading={status === 'loading'} />

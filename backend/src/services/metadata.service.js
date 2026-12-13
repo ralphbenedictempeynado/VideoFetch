@@ -4,9 +4,11 @@ import { getPrisma } from '../config/database.js';
 import { env } from '../config/environment.js';
 import { PLATFORMS } from '../utils/platformDetector.js';
 import { fetchYouTubeMetadata } from './youtube.service.js';
-import { fetchTikTokOEmbed, queryOwnVideo } from './tiktok.service.js';
-import { getAccessToken } from './tiktokAccount.service.js';
 import { MetadataUnavailableError } from './errors.js';
+
+const FETCHERS = {
+  youtube: (videoId, deps) => fetchYouTubeMetadata(videoId, deps.youtube),
+};
 
 function toMetadata(video) {
   return {
@@ -28,73 +30,40 @@ export async function getStoredVideo(platform, videoId) {
 }
 
 /** Links derived only from the validated ID. These are official platform URLs, not fetched data. */
-export function platformLinks(platform, videoId, username) {
+export function platformLinks(platform, videoId) {
   const p = PLATFORMS[platform];
   return {
-    watchUrl: p.canonicalUrl(videoId, username),
+    watchUrl: p.canonicalUrl(videoId),
     embedUrl: p.embedUrl(videoId),
   };
 }
 
-async function fetchFromPlatform({ platform, videoId, username, user }, deps) {
-  if (platform === 'youtube') {
-    return { ...(await fetchYouTubeMetadata(videoId, deps.youtube)), ownedByUser: false };
-  }
-
-  // TikTok: public oEmbed first.
-  const base = await fetchTikTokOEmbed(videoId, username, deps.tiktok);
-  // If the requester linked TikTok, ask the Display API whether this is one of their videos.
-  if (user) {
-    try {
-      const token = await getAccessToken(user.id, deps.tiktok);
-      const own = token ? await queryOwnVideo(videoId, token, deps.tiktok) : null;
-      if (own) {
-        return {
-          ...base,
-          title: base.title ?? own.title,
-          thumbnailUrl: own.thumbnailUrl ?? base.thumbnailUrl,
-          duration: own.duration,
-          ownedByUser: true,
-        };
-      }
-    } catch (err) {
-      if (!(err instanceof MetadataUnavailableError)) throw err;
-      // Display API problems should not hide the public oEmbed data.
-    }
-  }
-  return { ...base, ownedByUser: false };
-}
-
 /**
- * Returns { metadata, ownedByUser }. Throws VideoNotFoundError / MetadataUnavailableError.
- * Uses cached rows younger than METADATA_CACHE_HOURS unless the user context could add owner data.
+ * Returns { metadata, stale? }. Throws VideoNotFoundError / MetadataUnavailableError.
+ * Uses cached rows younger than METADATA_CACHE_HOURS.
  */
-export async function getMetadata(detection, deps = {}) {
-  const { platform, videoId, username } = detection;
+export async function getMetadata({ platform, videoId }, deps = {}) {
   const prisma = getPrisma();
   const cached = await prisma.video.findUnique({ where: { platform_videoId: { platform, videoId } } });
   const fresh = cached && Date.now() - cached.updatedAt.getTime() < env.metadataCacheHours * 3600 * 1000;
-  const wantsOwnerCheck = platform === 'tiktok' && detection.user;
+  if (fresh) return { metadata: toMetadata(cached) };
 
-  if (fresh && !wantsOwnerCheck) return { metadata: toMetadata(cached), ownedByUser: false };
-
-  let fetched;
+  let fields;
   try {
-    fetched = await fetchFromPlatform(detection, deps);
+    fields = await FETCHERS[platform](videoId, deps);
   } catch (err) {
     // Serve stale cache if the platform is temporarily unavailable.
     if (err instanceof MetadataUnavailableError && cached) {
-      return { metadata: toMetadata(cached), ownedByUser: false, stale: true };
+      return { metadata: toMetadata(cached), stale: true };
     }
     throw err;
   }
 
-  const { ownedByUser, ...fields } = fetched;
-  const originalUrl = PLATFORMS[platform].canonicalUrl(videoId, username);
+  const originalUrl = PLATFORMS[platform].canonicalUrl(videoId);
   const saved = await prisma.video.upsert({
     where: { platform_videoId: { platform, videoId } },
     create: { platform, videoId, originalUrl, ...fields },
-    update: { ...fields, ...(username ? { originalUrl } : {}) },
+    update: fields,
   });
-  return { metadata: toMetadata(saved), ownedByUser };
+  return { metadata: toMetadata(saved) };
 }

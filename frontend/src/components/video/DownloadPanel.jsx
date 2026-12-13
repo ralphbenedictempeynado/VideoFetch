@@ -4,8 +4,6 @@ import { PLATFORM_META } from '../../utils/platform.js';
 const OFFICIAL_OPTIONS = {
   youtube:
     'YouTube does not provide a public download API. You can watch it on YouTube, or save it for offline viewing in the YouTube app where your account and region allow it.',
-  tiktok:
-    'TikTok only allows downloads that the creator has enabled, through the TikTok app’s own Save video option.',
 };
 
 /**

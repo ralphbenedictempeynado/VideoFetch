@@ -5,36 +5,21 @@ import jwt from 'jsonwebtoken';
 import { readdir, rm } from 'node:fs/promises';
 import { createApp } from '../src/app.js';
 import { createAuthRouter } from '../src/routes/auth.routes.js';
-import { createVideoRouter } from '../src/routes/video.routes.js';
 import { createDownloadRouter } from '../src/routes/download.routes.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
 import { disconnectDatabase, getPrisma } from '../src/config/database.js';
 import { cleanupExpired } from '../src/services/download.service.js';
-import { encrypt } from '../src/utils/crypto.js';
-import { fakeFetch, OEMBED_ENDPOINT, VIDEO_QUERY_ENDPOINT } from './helpers/fakeFetch.js';
 
 const prisma = getPrisma();
 const OWNER = 'dl-owner@videofetch.test';
 const OTHER = 'dl-other@videofetch.test';
-const TT_MINE = '7333333333333333333';
-const TT_NOT_MINE = '7444444444444444444';
 const STORAGE = '/tmp/videofetch-test-storage';
 
-const fetchImpl = fakeFetch({
-  [VIDEO_QUERY_ENDPOINT]: (url, init) => {
-    const ids = JSON.parse(init.body).filters.video_ids;
-    const videos = ids.includes(TT_MINE) ? [{ id: TT_MINE, title: 'Mine', duration: 12 }] : [];
-    return { status: 200, body: { data: { videos }, error: { code: 'ok' } } };
-  },
-  [OEMBED_ENDPOINT]: () => ({ status: 200, body: { title: 'Mine', author_name: 'me' } }),
-});
-const services = { tiktok: { fetchImpl }, youtube: { fetchImpl } };
 const unlimited = createRateLimiter({ limit: 10_000 });
 const app = createApp({
   globalLimiter: unlimited,
   authRouter: createAuthRouter({ credentialLimiter: unlimited }),
-  videoRouter: createVideoRouter({ analyzeLimiter: unlimited, services }),
-  downloadRouter: createDownloadRouter({ services, uploadLimiter: unlimited }),
+  downloadRouter: createDownloadRouter({ uploadLimiter: unlimited }),
 });
 
 // Minimal valid-looking MP4 / WebM headers followed by filler bytes.
@@ -70,28 +55,14 @@ function upload(token, body, { type = 'video/mp4', rights = 'owner', query = {} 
 
 beforeAll(async () => {
   await rm(STORAGE, { recursive: true, force: true });
-  await prisma.video.deleteMany({ where: { videoId: { in: [TT_MINE, TT_NOT_MINE] } } });
   const owner = await makeUser(OWNER);
   ownerToken = owner.token;
   ownerId = owner.user.id;
   otherToken = (await makeUser(OTHER)).token;
-  // Linked TikTok account for the owner (tokens encrypted like the real flow).
-  await prisma.tikTokAccount.create({
-    data: {
-      userId: ownerId,
-      openId: 'open-dl-owner',
-      scope: 'user.info.basic,video.list',
-      accessTokenEnc: encrypt('act.owner'),
-      refreshTokenEnc: encrypt('rft.owner'),
-      accessTokenExpiresAt: new Date(Date.now() + 86_400_000),
-      refreshTokenExpiresAt: new Date(Date.now() + 86_400_000 * 300),
-    },
-  });
 });
 
 afterAll(async () => {
   await prisma.user.deleteMany({ where: { email: { in: [OWNER, OTHER] } } });
-  await prisma.video.deleteMany({ where: { videoId: { in: [TT_MINE, TT_NOT_MINE] } } });
   await disconnectDatabase();
 });
 
@@ -145,37 +116,11 @@ describe('uploads', () => {
     expect(res.body.file.fileName).toBe('clip.webm');
   });
 
-  it('links an upload to a TikTok video only when TikTok confirms ownership', async () => {
-    const ok = await upload(ownerToken, mp4(), { query: { videoUrl: `https://www.tiktok.com/@me/video/${TT_MINE}` } });
-    expect(ok.status).toBe(201);
-    expect(ok.body.file.video).toMatchObject({ platform: 'tiktok', videoId: TT_MINE });
-
-    const denied = await upload(ownerToken, mp4(), { query: { videoUrl: `https://www.tiktok.com/@x/video/${TT_NOT_MINE}` } });
-    expect(denied.status).toBe(403);
-
-    const noLink = await upload(otherToken, mp4(), { query: { videoUrl: `https://www.tiktok.com/@me/video/${TT_MINE}` } });
-    expect(noLink.status).toBe(403);
-
-    const yt = await upload(ownerToken, mp4(), { query: { videoUrl: 'https://youtu.be/dQw4w9WgXcQ' } });
-    expect(yt.status).toBe(422);
-  });
-
   it('lists only the user\'s own files', async () => {
     const mine = await request(app).get('/api/download/mine').set('Authorization', `Bearer ${ownerToken}`);
     const theirs = await request(app).get('/api/download/mine').set('Authorization', `Bearer ${otherToken}`);
-    expect(mine.body.files.length).toBe(3);
+    expect(mine.body.files.length).toBe(2);
     expect(theirs.body.files).toEqual([]);
-  });
-});
-
-describe('analyze reflects authorized downloads', () => {
-  it('reports downloadAvailable only to the owner of the authorized file', async () => {
-    const url = `https://www.tiktok.com/@me/video/${TT_MINE}`;
-    const owner = await request(app).post('/api/video/analyze').set('Authorization', `Bearer ${ownerToken}`).send({ url });
-    expect(owner.body).toMatchObject({ downloadAvailable: true, downloadId: expect.any(String) });
-    const anon = await request(app).post('/api/video/analyze').send({ url });
-    expect(anon.body.downloadAvailable).toBe(false);
-    expect(anon.body.downloadId).toBeUndefined();
   });
 });
 
@@ -197,11 +142,20 @@ describe('temporary download links', () => {
     expect(res.body).toEqual({ success: false, message: 'No authorized download source is available.' });
   });
 
-  it('refuses when no authorized source exists for a video', async () => {
+  it('refuses requests for a YouTube video: there is no authorized source', async () => {
     const res = await request(app)
       .post('/api/download/request')
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ platform: 'youtube', videoId: 'dQw4w9WgXcQ' });
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('refuses unknown download IDs', async () => {
+    const res = await request(app)
+      .post('/api/download/request')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ downloadId: '00000000-0000-4000-8000-000000000000' });
     expect(res.status).toBe(404);
     expect(res.body.message).toBe('No authorized download source is available.');
   });

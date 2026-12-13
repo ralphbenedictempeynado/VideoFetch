@@ -82,7 +82,7 @@ describe('safe error handling', () => {
 describe('log redaction', () => {
   it.each([
     ['/api/download/abc?token=eyJhbGci.secret', '/api/download/abc?token=[REDACTED]'],
-    ['/api/auth/tiktok/callback?code=xyz&state=abc&scopes=video.list', '/api/auth/tiktok/callback?code=[REDACTED]&state=[REDACTED]&scopes=video.list'],
+    ['/api/x?code=xyz&state=abc&page=2', '/api/x?code=[REDACTED]&state=[REDACTED]&page=2'],
     ['/api/health', '/api/health'],
   ])('%s', (input, out) => {
     expect(redactUrl(input)).toBe(out);

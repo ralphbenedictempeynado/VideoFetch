@@ -5,23 +5,19 @@ import { ApiError, sendSuccess } from '../utils/response.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function createDownloadController(deps = {}) {
+export function createDownloadController() {
   // POST /api/download/upload  (raw body; Content-Type is the video MIME type)
   async function upload(req, res, next) {
     try {
       const declaredType = (req.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      const row = await downloads.storeUpload(
-        {
+      const row = await downloads.storeUpload({
           user: req.user,
           req,
           declaredType,
           contentLength: req.get('content-length') ? Number(req.get('content-length')) : NaN,
           fileName: req.query.fileName,
           rightsConfirmed: req.get('x-rights-confirmation'),
-          videoUrl: typeof req.query.videoUrl === 'string' && req.query.videoUrl ? req.query.videoUrl : null,
-        },
-        deps,
-      );
+        });
       return sendSuccess(res, { file: downloads.publicDownload(row) }, 201);
     } catch (err) {
       // Stop reading a rejected upload so the client is not left streaming.
@@ -39,7 +35,7 @@ export function createDownloadController(deps = {}) {
     }
   }
 
-  // POST /api/download/request { downloadId } | { platform, videoId }
+  // POST /api/download/request { downloadId }
   async function request(req, res, next) {
     try {
       const link = await downloads.requestLink(req.user, req.body ?? {});

@@ -4,7 +4,7 @@ import { guessPlatform, PLATFORM_META } from '../../utils/platform.js';
 
 const HINTS = {
   invalid: { text: 'This does not look like a valid URL', className: 'text-rose-600 dark:text-rose-400' },
-  unsupported: { text: 'Only YouTube and TikTok links are supported', className: 'text-amber-600 dark:text-amber-400' },
+  unsupported: { text: 'Only YouTube links are supported', className: 'text-amber-600 dark:text-amber-400' },
 };
 
 export default function UrlInput({ onSubmit, loading }) {
@@ -17,7 +17,7 @@ export default function UrlInput({ onSubmit, loading }) {
     e.preventDefault();
     const url = value.trim();
     if (!url) {
-      setError('Please paste a YouTube or TikTok video URL.');
+      setError('Please paste a YouTube video URL.');
       return;
     }
     setError('');
@@ -84,7 +84,7 @@ export default function UrlInput({ onSubmit, loading }) {
         </button>
       </div>
       <p id="url-hint" className={`mt-3 min-h-5 text-sm ${error ? 'text-rose-600 dark:text-rose-400' : hint?.className ?? 'text-slate-500'}`}>
-        {error || hint?.text || 'Supports youtube.com, youtu.be, YouTube Shorts and tiktok.com video links.'}
+        {error || hint?.text || 'Supports youtube.com, youtu.be, YouTube Shorts and live links.'}
       </p>
     </form>
   );

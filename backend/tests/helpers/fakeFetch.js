@@ -25,10 +25,6 @@ export function fakeFetch(routes) {
 }
 
 export const YT_ENDPOINT = 'GET https://www.googleapis.com/youtube/v3/videos';
-export const OEMBED_ENDPOINT = 'GET https://www.tiktok.com/oembed';
-export const TOKEN_ENDPOINT = 'POST https://open.tiktokapis.com/v2/oauth/token/';
-export const VIDEO_QUERY_ENDPOINT = 'POST https://open.tiktokapis.com/v2/video/query/';
-export const REVOKE_ENDPOINT = 'POST https://open.tiktokapis.com/v2/oauth/revoke/';
 
 export function youtubeItem(id, overrides = {}) {
   return {

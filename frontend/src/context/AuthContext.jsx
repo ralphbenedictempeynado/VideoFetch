@@ -6,19 +6,19 @@ import { getToken, setToken, toApiError } from '../services/api.js';
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ user: null, tiktok: null, loading: Boolean(getToken()) });
+  const [state, setState] = useState({ user: null, loading: Boolean(getToken()) });
 
   const refresh = useCallback(async () => {
     if (!getToken()) {
-      setState({ user: null, tiktok: null, loading: false });
+      setState({ user: null, loading: false });
       return;
     }
     try {
-      const { user, tiktok } = await authApi.getProfile();
-      setState({ user, tiktok, loading: false });
+      const { user } = await authApi.getProfile();
+      setState({ user, loading: false });
     } catch (err) {
       if (toApiError(err).status === 401) setToken(null);
-      setState({ user: null, tiktok: null, loading: false });
+      setState({ user: null, loading: false });
     }
   }, []);
 
@@ -44,7 +44,7 @@ export function AuthProvider({ children }) {
       // Token may already be invalid; clear locally regardless.
     }
     setToken(null);
-    setState({ user: null, tiktok: null, loading: false });
+    setState({ user: null, loading: false });
   }, []);
 
   const value = useMemo(() => ({ ...state, refresh, signIn, signOut }), [state, refresh, signIn, signOut]);

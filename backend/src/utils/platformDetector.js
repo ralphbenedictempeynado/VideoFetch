@@ -1,9 +1,9 @@
 // Parses an untrusted URL string and decides whether it is a supported, safe platform URL.
-// Pure and synchronous: performs no network access. Short links are flagged for the resolver.
+// Pure and synchronous: performs no network access.
+// Each supported platform has its own module under validators/platforms/.
 import * as youtube from '../validators/platforms/youtube.js';
-import * as tiktok from '../validators/platforms/tiktok.js';
 
-export const PLATFORMS = Object.freeze({ youtube, tiktok });
+export const PLATFORMS = Object.freeze({ youtube });
 export const MAX_URL_LENGTH = 2048;
 
 export const DetectionError = Object.freeze({
@@ -53,10 +53,7 @@ export function parseUrl(raw) {
 
 /**
  * Detect platform and video ID.
- * Returns one of:
- *   { ok: true, platform, videoId, url, needsResolution: false }
- *   { ok: true, platform: 'tiktok', videoId: null, url, needsResolution: true }   (TikTok short link)
- *   { ok: false, error }
+ * Returns { ok: true, platform, videoId, url } or { ok: false, error }.
  */
 export function detectPlatform(raw) {
   const parsed = parseUrl(raw);
@@ -71,16 +68,7 @@ export function detectPlatform(raw) {
   if (youtube.matchesHost(hostname)) {
     const videoId = youtube.extractVideoId(normalized);
     if (!videoId) return { ok: false, error: DetectionError.INVALID_VIDEO_URL, platform: 'youtube' };
-    return { ok: true, platform: 'youtube', videoId, url: normalized, needsResolution: false };
-  }
-
-  if (tiktok.matchesHost(hostname)) {
-    if (tiktok.isShortLink(normalized)) {
-      return { ok: true, platform: 'tiktok', videoId: null, url: normalized, needsResolution: true };
-    }
-    const videoId = tiktok.extractVideoId(normalized);
-    if (!videoId) return { ok: false, error: DetectionError.INVALID_VIDEO_URL, platform: 'tiktok' };
-    return { ok: true, platform: 'tiktok', videoId, url: normalized, needsResolution: false };
+    return { ok: true, platform: 'youtube', videoId, url: normalized };
   }
 
   return { ok: false, error: DetectionError.UNSUPPORTED_PLATFORM };

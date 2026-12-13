@@ -2,12 +2,10 @@
 // The backend performs the authoritative validation and detection.
 const HOSTS = {
   youtube: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be', 'youtube-nocookie.com', 'www.youtube-nocookie.com'],
-  tiktok: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'],
 };
 
 export const PLATFORM_META = {
   youtube: { name: 'YouTube', dot: 'bg-red-500', badge: 'bg-red-500/10 text-red-600 dark:text-red-400' },
-  tiktok: { name: 'TikTok', dot: 'bg-cyan-400', badge: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300' },
 };
 
 export function guessPlatform(input) {

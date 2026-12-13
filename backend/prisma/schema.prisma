@@ -11,7 +11,6 @@ datasource db {
 
 enum Platform {
   youtube
-  tiktok
 }
 
 enum PermissionStatus {
@@ -30,36 +29,8 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
   downloads    Download[]
-  tiktok       TikTokAccount?
-  oauthStates  OAuthState[]
 }
 
-// A TikTok account linked through Login Kit. Tokens are AES-256-GCM encrypted at rest.
-model TikTokAccount {
-  id                    String   @id @default(uuid())
-  userId                String   @unique
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  openId                String   @unique
-  scope                 String
-  accessTokenEnc        String
-  refreshTokenEnc       String
-  accessTokenExpiresAt  DateTime
-  refreshTokenExpiresAt DateTime
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
-}
-
-// One-time OAuth `state` values (CSRF protection for the TikTok callback).
-model OAuthState {
-  id        String   @id
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider  String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  @@index([expiresAt])
-}
 
 model Video {
   id           String     @id @default(uuid())
