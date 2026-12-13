@@ -42,6 +42,18 @@ export const env = Object.freeze({
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   metadataCacheHours: int('METADATA_CACHE_HOURS', 24),
   storageDir: process.env.STORAGE_DIR || './storage',
+  storage: Object.freeze({
+    driver: process.env.STORAGE_DRIVER === 's3' ? 's3' : 'local',
+    s3: Object.freeze({
+      bucket: process.env.S3_BUCKET || '',
+      region: process.env.S3_REGION || '',
+      endpoint: process.env.S3_ENDPOINT || '',
+      accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+      forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
+      prefix: process.env.S3_PREFIX || 'uploads/',
+    }),
+  }),
   maxUploadBytes: int('MAX_UPLOAD_BYTES', 100 * 1024 * 1024),
   downloadLinkTtlSeconds: int('DOWNLOAD_LINK_TTL_SECONDS', 15 * 60),
   fileRetentionHours: int('FILE_RETENTION_HOURS', 24),
@@ -56,6 +68,11 @@ export function validateEnvironment() {
   }
   if (env.tokenEncryptionKey && !/^[0-9a-f]{64}$/i.test(env.tokenEncryptionKey)) {
     throw new Error('TOKEN_ENCRYPTION_KEY must be 64 hex characters (32 bytes).');
+  }
+  if (env.storage.driver === 's3') {
+    const s3 = env.storage.s3;
+    const missingS3 = ['bucket', 'accessKeyId', 'secretAccessKey'].filter((k) => !s3[k]);
+    if (missingS3.length) throw new Error(`STORAGE_DRIVER=s3 requires S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.`);
   }
   if (env.isProduction && env.jwtSecret.length < 32) {
     throw new Error('JWT_SECRET must be at least 32 characters in production.');

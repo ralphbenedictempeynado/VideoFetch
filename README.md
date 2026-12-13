@@ -8,7 +8,8 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phases 1 to 6 (setup, URL processing, platform integrations, frontend, authorized downloads, security and testing) are complete. See the phase table in `docs/ARCHITECTURE.md`.
+All seven phases are complete: setup, URL processing, platform integrations, frontend, authorized downloads,
+security and testing, and deployment preparation. Deploy with [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 
@@ -57,7 +58,9 @@ the database.
 | `TOKEN_ENCRYPTION_KEY` | for TikTok linking | 64 hex chars; encrypts stored OAuth tokens (AES-256-GCM) |
 | `FRONTEND_URL` | no | Where the TikTok OAuth callback redirects the browser |
 | `METADATA_CACHE_HOURS` | no | How long cached metadata is reused, default `24` |
-| `STORAGE_DIR` | no | Directory for authorized uploads, default `./storage` |
+| `STORAGE_DRIVER` | no | `local` (default) or `s3` |
+| `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `S3_PREFIX` | with `s3` | S3-compatible bucket (private) |
+| `STORAGE_DIR` | no | Directory for the local driver, default `./storage` |
 | `MAX_UPLOAD_BYTES` | no | Upload size limit, default 100 MB |
 | `DOWNLOAD_LINK_TTL_SECONDS` | no | Lifetime of a signed download link, default 900 |
 | `FILE_RETENTION_HOURS` | no | How long uploaded files are kept, default 24 |
@@ -76,7 +79,7 @@ the database.
 | Where | Command | What it does |
 | --- | --- | --- |
 | backend | `npm run dev` | API with auto-reload |
-| backend | `npm test` | Vitest unit + integration tests (needs the database) |
+| backend | `npm test` | 210 Vitest unit + Supertest integration tests (needs the database) |
 | backend | `npm run prisma:migrate` | Create/apply migrations in development |
 | backend | `npm run prisma:deploy` | Apply migrations in production |
 | frontend | `npm run dev` | Vite dev server |

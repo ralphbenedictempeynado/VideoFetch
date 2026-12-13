@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { contentDisposition, sanitizeFileName, sniffVideoType } from '../src/utils/fileType.js';
-import { resolveKey } from '../src/services/storage.service.js';
+import { createLocalDriver } from '../src/services/storage/local.driver.js';
+
+const { resolveKey } = createLocalDriver({ dir: '/tmp/videofetch-test-storage' });
 
 const head = (s) => Buffer.concat([Buffer.from([0, 0, 0, 32]), Buffer.from(s, 'latin1'), Buffer.alloc(40)]);
 

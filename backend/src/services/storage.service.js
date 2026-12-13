@@ -1,60 +1,28 @@
-// Storage for authorized media. Local filesystem driver; keys are server-generated UUIDs only.
-// Swap this module for an S3-compatible driver in production (same interface).
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rm, stat } from 'node:fs/promises';
-import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { pipeline } from 'node:stream/promises';
+// Storage facade. Selects the driver from STORAGE_DRIVER (local | s3).
 import { env } from '../config/environment.js';
+import { createLocalDriver } from './storage/local.driver.js';
+import { createS3Client, createS3Driver } from './storage/s3.driver.js';
 
-const KEY_PATTERN = /^[0-9a-f-]{36}\.(mp4|webm|mov)$/;
+export { newKey } from './storage/keys.js';
 
-function root() {
-  return path.resolve(env.storageDir);
-}
+let driver;
 
-/** Resolves a storage key to an absolute path, refusing anything outside the storage root. */
-export function resolveKey(key) {
-  if (typeof key !== 'string' || !KEY_PATTERN.test(key)) throw new Error('Invalid storage key.');
-  const full = path.resolve(root(), key);
-  if (path.dirname(full) !== root()) throw new Error('Invalid storage key.');
-  return full;
-}
-
-export function newKey(extension) {
-  return `${randomUUID()}.${extension}`;
-}
-
-/** Writes a readable stream to a new key. Caller handles validation transforms. */
-export async function save(key, ...streams) {
-  await mkdir(root(), { recursive: true });
-  const full = resolveKey(key);
-  try {
-    await pipeline(...streams, createWriteStream(full, { flags: 'wx', mode: 0o600 }));
-  } catch (err) {
-    await rm(full, { force: true });
-    throw err;
+export function getDriver() {
+  if (!driver) {
+    driver =
+      env.storage.driver === 's3'
+        ? createS3Driver({ bucket: env.storage.s3.bucket, prefix: env.storage.s3.prefix, client: createS3Client(env.storage.s3) })
+        : createLocalDriver({ dir: env.storageDir });
   }
-  return (await stat(full)).size;
+  return driver;
 }
 
-export function open(key) {
-  return createReadStream(resolveKey(key));
+/** For tests: replace the active driver. */
+export function setDriver(d) {
+  driver = d;
 }
 
-export async function exists(key) {
-  try {
-    await stat(resolveKey(key));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function remove(key) {
-  try {
-    await rm(resolveKey(key), { force: true });
-  } catch {
-    // Invalid keys are ignored.
-  }
-}
+export const save = (key, streams, opts) => getDriver().save(key, streams, opts);
+export const open = (key) => getDriver().open(key);
+export const exists = (key) => getDriver().exists(key);
+export const remove = (key) => getDriver().remove(key);

@@ -39,13 +39,15 @@ videofetch/
 │   │   │   └── environment.js     env loading + validation
 │   │   ├── controllers/           video, download, auth           (Phases 2, 3, 5)
 │   │   ├── routes/                health, video, download, auth
-│   │   ├── services/              youtube, tiktok, metadata, download, storage
+│   │   ├── services/              youtube, tiktok, tiktokShortLink, tiktokAccount, metadata,
+│   │   │                          auth, download, storage (+ storage/local, storage/s3 drivers)
 │   │   ├── middleware/            error, rateLimit, auth
 │   │   ├── validators/            url.validator.js, platforms/{youtube,tiktok}.js
 │   │   ├── utils/                 platformDetector.js, response.js
 │   │   ├── app.js                 Express app factory (used by tests)
 │   │   └── server.js              process entry, graceful shutdown
 │   ├── tests/                     Vitest unit + Supertest integration tests
+│   ├── railway.json
 │   ├── .env.example
 │   └── package.json
 ├── frontend/
@@ -66,7 +68,9 @@ videofetch/
 │   ├── vercel.json                SPA rewrites
 │   └── .env.example
 ├── docs/
-│   └── ARCHITECTURE.md
+│   ├── ARCHITECTURE.md
+│   └── DEPLOYMENT.md
+├── render.yaml                    Render Blueprint (API + PostgreSQL)
 ├── docker-compose.yml             local PostgreSQL
 └── README.md
 ```
@@ -96,4 +100,4 @@ videofetch/
 | 4 | Landing page, URL input, preview, download status, account page | Done |
 | 5 | Authorized uploads, permission checks, temporary links, expiry | Done |
 | 6 | Security hardening and full test pass | Done |
-| 7 | Deployment | Next |
+| 7 | Deployment configuration and docs (Render, Railway, Vercel, S3) | Done |

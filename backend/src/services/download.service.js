@@ -130,7 +130,9 @@ export async function storeUpload(p, deps = {}) {
   }
 
   const key = storage.newKey(type.extension);
-  const size = await storage.save(key, p.req, new ValidationStream(p.declaredType, env.maxUploadBytes));
+  const size = await storage.save(key, [p.req, new ValidationStream(p.declaredType, env.maxUploadBytes)], {
+    contentType: p.declaredType,
+  });
   if (size === 0) {
     await storage.remove(key);
     throw new ApiError(400, 'The uploaded file is empty.');

@@ -62,7 +62,7 @@ export function createDownloadController(deps = {}) {
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
       });
-      const stream = storage.open(row.filePath);
+      const stream = await storage.open(row.filePath);
       stream.on('error', next);
       return stream.pipe(res);
     } catch (err) {
