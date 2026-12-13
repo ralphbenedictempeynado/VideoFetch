@@ -4,9 +4,14 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { env } from './config/environment.js';
 import healthRoutes from './routes/health.routes.js';
+import { createVideoRouter } from './routes/video.routes.js';
+import { createRateLimiter } from './middleware/rateLimit.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 
-export function createApp() {
+/**
+ * @param {object} [options] test hooks: { videoRouter, globalLimiter }
+ */
+export function createApp(options = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -26,7 +31,9 @@ export function createApp() {
   );
   app.use(express.json({ limit: '10kb' }));
 
+  app.use('/api', options.globalLimiter ?? createRateLimiter());
   app.use('/api/health', healthRoutes);
+  app.use('/api/video', options.videoRouter ?? createVideoRouter());
 
   app.use('/api', notFoundHandler);
   app.use(notFoundHandler);

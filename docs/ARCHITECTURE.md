@@ -41,7 +41,7 @@ videofetch/
 │   │   ├── routes/                health, video, download, auth
 │   │   ├── services/              youtube, tiktok, metadata, download, storage
 │   │   ├── middleware/            error, rateLimit, auth
-│   │   ├── validators/            url.validator.js                (Phase 2)
+│   │   ├── validators/            url.validator.js, platforms/{youtube,tiktok}.js
 │   │   ├── utils/                 platformDetector.js, response.js
 │   │   ├── app.js                 Express app factory (used by tests)
 │   │   └── server.js              process entry, graceful shutdown
@@ -89,8 +89,8 @@ videofetch/
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Project setup: Vite React app, Express API, env config, PostgreSQL + Prisma | Done |
-| 2 | URL validation, platform detection, video ID extraction, endpoints | Next |
-| 3 | YouTube Data API, TikTok OAuth / Display API, metadata | |
+| 2 | URL validation, platform detection, video ID extraction, endpoints | Done |
+| 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Next |
 | 4 | Landing page, URL input, preview, download status | |
 | 5 | Authorized uploads, permission checks, temporary links, expiry | |
 | 6 | Security hardening and full test pass | |

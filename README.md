@@ -8,7 +8,7 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phase 1 (project setup) is complete. See the phase table in `docs/ARCHITECTURE.md`.
+Phases 1 (project setup) and 2 (URL processing) are complete. See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 
@@ -78,5 +78,39 @@ the database.
 
 ## API (so far)
 
-`GET /api/health` returns `200 { success: true, status: "ok", database: "connected" }`, or `503` when the
-database is unreachable. All errors use `{ success: false, message }`.
+All responses are JSON with a boolean `success`. Errors are `{ success: false, message, code? }`.
+
+### `GET /api/health`
+`200 { success: true, status: "ok", database: "connected" }`, or `503` when the database is unreachable.
+
+### `POST /api/video/analyze`
+Body: `{ "url": "https://www.youtube.com/watch?v=VIDEO_ID" }`
+
+Accepted URLs
+
+* YouTube: `youtube.com`, `www.`, `m.`, `music.` (`/watch?v=`, `/shorts/`, `/embed/`, `/live/`), `youtu.be/ID`,
+  `youtube-nocookie.com/embed/ID`
+* TikTok: `tiktok.com/@user/video/ID` (`www.`, `m.`), `tiktok.com/embed/v2/ID`
+* TikTok share links `vm.tiktok.com/CODE`, `vt.tiktok.com/CODE`, `tiktok.com/t/CODE`, resolved by a controlled
+  resolver that never follows redirects off TikTok's own HTTPS hosts (max 3 hops, 5 s timeout)
+
+Success (`200`):
+```json
+{
+  "success": true,
+  "platform": "youtube",
+  "videoId": "VIDEO_ID",
+  "watchUrl": "https://www.youtube.com/watch?v=VIDEO_ID",
+  "embedUrl": "https://www.youtube-nocookie.com/embed/VIDEO_ID",
+  "metadata": null,
+  "metadataMessage": "Video information is currently unavailable.",
+  "downloadAvailable": false
+}
+```
+
+Errors: `400` "Please provide a video URL." / "Invalid video URL." / "This platform is not supported.",
+`422` short link could not be resolved, `429` rate limited.
+
+### `GET /api/video/:platform/:videoId`
+Returns previously processed metadata, `404` "Video information is currently unavailable." when none is stored,
+`400` for an unsupported platform or an ID that fails the platform's format rules.
