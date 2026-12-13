@@ -7,6 +7,23 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+const TOKEN_KEY = 'videofetch-token';
+
+export function getToken() {
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (token) window.localStorage.setItem(TOKEN_KEY, token);
+  else window.localStorage.removeItem(TOKEN_KEY);
+}
+
+api.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
 // Normalize errors into { message, status } using the backend's consistent { success, message } shape.
 export function toApiError(error) {
   if (error?.response?.data?.message) {

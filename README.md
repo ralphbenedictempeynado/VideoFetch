@@ -8,7 +8,7 @@ source provides it. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the des
 
 ## Status
 
-Phases 1 (project setup), 2 (URL processing) and 3 (platform integrations) are complete. See the phase table in `docs/ARCHITECTURE.md`.
+Phases 1 to 4 (setup, URL processing, platform integrations, frontend) are complete. See the phase table in `docs/ARCHITECTURE.md`.
 
 ## Requirements
 

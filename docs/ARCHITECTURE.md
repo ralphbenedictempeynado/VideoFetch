@@ -53,10 +53,11 @@ videofetch/
 │   │   ├── components/
 │   │   │   ├── layout/            Navbar, Footer, Layout, PageShell
 │   │   │   ├── ui/                Logo, ThemeToggle, StatusBadge, ...
-│   │   │   └── video/             UrlInput, VideoPreview, DownloadPanel (Phase 4)
-│   │   ├── context/               ThemeContext
+│   │   │   ├── home/              HowItWorksSection
+│   │   │   └── video/             UrlInput, VideoPreview, VideoResult, DownloadPanel
+│   │   ├── context/               ThemeContext, AuthContext
 │   │   ├── hooks/                 useTheme, useBackendStatus, ...
-│   │   ├── pages/                 Home, HowItWorks, About, Privacy, Terms, Contact, 404
+│   │   ├── pages/                 Home, HowItWorks, About, Privacy, Terms, Contact, Account, 404
 │   │   ├── services/api.js        Axios instance + error normalisation
 │   │   ├── App.jsx                routes
 │   │   └── main.jsx
@@ -91,7 +92,7 @@ videofetch/
 | 1 | Project setup: Vite React app, Express API, env config, PostgreSQL + Prisma | Done |
 | 2 | URL validation, platform detection, video ID extraction, endpoints | Done |
 | 3 | YouTube Data API, TikTok OAuth / Display API, metadata | Done |
-| 4 | Landing page, URL input, preview, download status | Next |
-| 5 | Authorized uploads, permission checks, temporary links, expiry | |
+| 4 | Landing page, URL input, preview, download status, account page | Done |
+| 5 | Authorized uploads, permission checks, temporary links, expiry | Next |
 | 6 | Security hardening and full test pass | |
 | 7 | Deployment | |

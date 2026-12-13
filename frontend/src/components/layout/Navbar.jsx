@@ -1,8 +1,19 @@
 import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { CircleUser, Menu, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import Logo from '../ui/Logo.jsx';
 import ThemeToggle from '../ui/ThemeToggle.jsx';
+import { useAuth } from '../../hooks/useAuth.js';
+
+function AccountLink() {
+  const { user } = useAuth();
+  return (
+    <NavLink to="/account" aria-label={user ? 'Account' : 'Sign in'} title={user ? user.email : 'Sign in'}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900">
+      <CircleUser className={`h-4 w-4 ${user ? 'text-indigo-500' : ''}`} />
+    </NavLink>
+  );
+}
 
 const LINKS = [
   { to: '/', label: 'Home', end: true },
@@ -31,12 +42,14 @@ export default function Navbar() {
               {l.label}
             </NavLink>
           ))}
-          <div className="ml-2">
+          <div className="ml-2 flex items-center gap-2">
             <ThemeToggle />
+            <AccountLink />
           </div>
         </div>
         <div className="flex items-center gap-2 md:hidden">
           <ThemeToggle />
+          <AccountLink />
           <button
             type="button"
             aria-label={open ? 'Close menu' : 'Open menu'}
