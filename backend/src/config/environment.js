@@ -1,0 +1,55 @@
+// Loads and validates environment variables once, at startup.
+// Fails fast in production when required values are missing.
+import 'dotenv/config';
+
+function int(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new Error(`Environment variable ${name} must be a non-negative integer.`);
+  }
+  return n;
+}
+
+function list(name, fallback = []) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  return raw.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+export const env = Object.freeze({
+  nodeEnv,
+  isProduction: nodeEnv === 'production',
+  isTest: nodeEnv === 'test',
+  port: int('PORT', 4000),
+  corsOrigins: list('CORS_ORIGINS', ['http://localhost:5173']),
+  databaseUrl: process.env.DATABASE_URL || '',
+  jwtSecret: process.env.JWT_SECRET || '',
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1h',
+  rateLimitWindowMs: int('RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000),
+  rateLimitMax: int('RATE_LIMIT_MAX', 100),
+  youtubeApiKey: process.env.YOUTUBE_API_KEY || '',
+  tiktok: Object.freeze({
+    clientKey: process.env.TIKTOK_CLIENT_KEY || '',
+    clientSecret: process.env.TIKTOK_CLIENT_SECRET || '',
+    redirectUri: process.env.TIKTOK_REDIRECT_URI || '',
+  }),
+  storageDir: process.env.STORAGE_DIR || './storage',
+  maxUploadBytes: int('MAX_UPLOAD_BYTES', 100 * 1024 * 1024),
+  downloadLinkTtlSeconds: int('DOWNLOAD_LINK_TTL_SECONDS', 15 * 60),
+});
+
+export function validateEnvironment() {
+  const missing = [];
+  if (!env.databaseUrl) missing.push('DATABASE_URL');
+  if (!env.jwtSecret) missing.push('JWT_SECRET');
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+  }
+  if (env.isProduction && env.jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters in production.');
+  }
+}

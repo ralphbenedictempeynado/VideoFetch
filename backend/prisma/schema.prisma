@@ -1,0 +1,67 @@
+// VideoFetch database schema.
+// Connection URL is configured in prisma.config.js (DATABASE_URL).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Platform {
+  youtube
+  tiktok
+}
+
+enum PermissionStatus {
+  pending
+  granted
+  denied
+  expired
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  downloads    Download[]
+}
+
+model Video {
+  id           String     @id @default(uuid())
+  platform     Platform
+  videoId      String
+  title        String?
+  creator      String?
+  thumbnailUrl String?
+  // Duration in seconds; null when the platform does not provide it.
+  duration     Int?
+  originalUrl  String
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  downloads    Download[]
+
+  @@unique([platform, videoId])
+}
+
+model Download {
+  id               String           @id @default(uuid())
+  userId           String?
+  user             User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  videoId          String?
+  video            Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  // Storage key relative to the storage root. Never an absolute or user-supplied path.
+  filePath         String
+  fileName         String
+  fileSize         Int
+  mimeType         String
+  permissionStatus PermissionStatus @default(pending)
+  expiresAt        DateTime
+  createdAt        DateTime         @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}

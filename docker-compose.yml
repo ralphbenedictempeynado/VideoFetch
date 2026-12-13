@@ -1,0 +1,14 @@
+# Local PostgreSQL for development. Usage: docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: videofetch
+      POSTGRES_PASSWORD: videofetch
+      POSTGRES_DB: videofetch
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
